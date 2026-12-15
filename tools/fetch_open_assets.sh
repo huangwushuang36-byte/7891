@@ -34,7 +34,7 @@ if [[ -d "$QUAT_DEST" ]]; then
 fi
 if [[ "$QUAT_COUNT" -lt 1500 ]]; then
   git clone --depth 1 --filter=blob:none --sparse https://github.com/trebeljahr/quaternius-showcase.git "$TMP/quaternius"
-  git -C "$TMP/quaternius" sparse-checkout set public/glb LICENSES.md
+  git -C "$TMP/quaternius" sparse-checkout set --no-cone "public/glb/**" LICENSES.md
   mkdir -p "$QUAT_DEST"
   cp -a "$TMP/quaternius/public/glb/." "$QUAT_DEST/"
   cp "$TMP/quaternius/LICENSES.md" "$QUAT_DEST/LICENSES.md"
