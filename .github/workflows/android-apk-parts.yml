@@ -47,7 +47,11 @@ jobs:
             -e 's/var direction := offset.normalized()/var direction: Vector3 = offset.normalized()/' \
             -e 's/var distance := points\[0\].distance_to(points\[1\])/var distance: float = points[0].distance_to(points[1])/' \
             "$PROJECT_DIR/scripts/main.gd"
-          sed -i 's/var distance := to_target.length()/var distance: float = to_target.length()/' "$PROJECT_DIR/scripts/unit.gd"
+          sed -i \
+            -e 's/var ratio := clampf(hp \/ max_hp, 0.0, 1.0)/var ratio: float = clampf(hp \/ max_hp, 0.0, 1.0)/' \
+            -e 's/var ratio := u.hp \/ u.max_hp/var ratio: float = float(u.hp) \/ maxf(0.001, float(u.max_hp))/' \
+            -e 's/var distance := to_target.length()/var distance: float = to_target.length()/' \
+            "$PROJECT_DIR/scripts/unit.gd"
 
       - name: Fetch CC0 Kenney Space Kit models
         shell: bash
