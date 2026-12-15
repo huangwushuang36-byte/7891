@@ -36,111 +36,13 @@ jobs:
           grep -q 'window/handheld/orientation=0' "$PROJECT_DIR/project.godot"
           grep -q 'root.mouse_filter = Control.MOUSE_FILTER_IGNORE' "$PROJECT_DIR/scripts/main.gd"
           # Android export requires ETC2/ASTC texture import enabled in the rendering settings.
-          if grep -q '^\[rendering\]          # Godot 4.8 requires explicit numeric types when values originate in Variant arrays.
-          sed -i \
-            -e 's/var distance := u.global_position.distance_to(at)/var distance: float = u.global_position.distance_to(at)/' \
-            -e 's/var falloff := 1.0 - (distance \/ radius) \* 0.62/var falloff: float = 1.0 - (distance \/ radius) * 0.62/' \
-            -e 's/var amount := base_damage \* falloff/var amount: float = base_damage * falloff/' \
-            -e 's/var offset := Vector3(cos(angle) \* 1.9, 0.12, sin(angle) \* 1.9)/var offset: Vector3 = Vector3(cos(angle) * 1.9, 0.12, sin(angle) * 1.9)/' \
-            -e 's/var offset := unit.global_position - other.global_position/var offset: Vector3 = unit.global_position - other.global_position/' \
-            -e 's/var distance := offset.length()/var distance: float = offset.length()/' \
-            -e 's/var required := unit.separation_radius + other.separation_radius/var required: float = unit.separation_radius + other.separation_radius/' \
-            -e 's/var direction := offset.normalized()/var direction: Vector3 = offset.normalized()/' \
-            -e 's/var distance := points\[0\].distance_to(points\[1\])/var distance: float = points[0].distance_to(points[1])/' \
-            "$PROJECT_DIR/scripts/main.gd"
-          sed -i \
-            -e 's/var ratio := clampf(hp \/ max_hp, 0.0, 1.0)/var ratio: float = clampf(hp \/ max_hp, 0.0, 1.0)/' \
-            -e 's/var ratio := u.hp \/ u.max_hp/var ratio: float = float(u.hp) \/ maxf(0.001, float(u.max_hp))/' \
-            -e 's/var distance := to_target.length()/var distance: float = to_target.length()/' \
-            "$PROJECT_DIR/scripts/unit.gd"
-
-      - name: Fetch CC0 Kenney Space Kit models
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/quaternius-library"
-          cp tools/fetch_open_assets.sh "$PROJECT_DIR/tools/fetch_open_assets.sh"
-          cp THIRD_PARTY_NOTICES.md "$PROJECT_DIR/THIRD_PARTY_NOTICES.md"
-          cp assets/models/kenney-spacekit/README_SOURCE.md "$PROJECT_DIR/assets/models/kenney-spacekit/README_SOURCE.md"
-          cp assets/models/quaternius-library/README_SOURCE.md "$PROJECT_DIR/assets/models/quaternius-library/README_SOURCE.md"
-          bash "$PROJECT_DIR/tools/fetch_open_assets.sh"
-          test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
-          test "$(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)" -ge 1500
-          test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
-          echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
-          echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
-          du -sh "$PROJECT_DIR/assets/models"
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android build packages
-        shell: bash
-        run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.1.0" \
-            "cmdline-tools;latest" \
-            "ndk;29.0.14206865" \
-            "cmake;3.22.1"
-
-      - name: Download Godot 4.8 and matching Android export templates
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/templates"
-          curl -fL "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
-          curl -fL "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
-          chmod +x "$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
-          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
-          mkdir -p "$TEMPLATE_DIR"
-          find "$RUNNER_TEMP/templates" -type f \( -name 'android_debug.apk' -o -name 'android_release.apk' -o -name 'android_source.zip' \) -exec cp {} "$TEMPLATE_DIR/" \;
-          test -s "$TEMPLATE_DIR/android_debug.apk"
-          test -s "$TEMPLATE_DIR/android_release.apk"
-
-      - name: Configure Godot Android SDK paths
-        shell: bash
-        run: |
-          mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF2
-          [gd_resource type="EditorSettings" format=3]
-          [resource]
-          export/android/android_sdk_path = "$ANDROID_HOME"
-          export/android/java_sdk_path = "$JAVA_HOME"
-          EOF2
-
-      - name: Import and export Android APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          GODOT="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
-          mkdir -p "$PROJECT_DIR/build"
-          "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit
-          "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
-
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: STARFRONT-v0.4.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.4.0-debug.apk
-          if-no-files-found: error
- "$PROJECT_DIR/project.godot"; then
-            sed -i '/^\[rendering\]$/a textures/vram_compression/import_etc2_astc=true' "$PROJECT_DIR/project.godot"
-          else
-            printf '\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' >> "$PROJECT_DIR/project.godot"
+          # Android export requires ETC2/ASTC texture import.
+          if ! grep -q '^textures/vram_compression/import_etc2_astc=' "$PROJECT_DIR/project.godot"; then
+            if grep -q '^\[rendering\]$' "$PROJECT_DIR/project.godot"; then
+              sed -i '/^\[rendering\]$/a textures/vram_compression/import_etc2_astc=true' "$PROJECT_DIR/project.godot"
+            else
+              printf '\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' >> "$PROJECT_DIR/project.godot"
+            fi
           fi
           # Godot 4.8 requires explicit numeric types when values originate in Variant arrays.
           sed -i \
