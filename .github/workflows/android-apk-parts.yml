@@ -15,7 +15,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Rebuild project archive from verified parts
+      - name: Rebuild base project archive
         shell: bash
         run: |
           set -euo pipefail
@@ -25,18 +25,23 @@ jobs:
           tar -xJf "$RUNNER_TEMP/starfront.tar.xz" -C "$RUNNER_TEMP/project"
           echo "PROJECT_DIR=$RUNNER_TEMP/project/starfront_work" >> "$GITHUB_ENV"
           test -s "$RUNNER_TEMP/project/starfront_work/project.godot"
-          # Keep explicit numeric types for values derived from the untyped unit array.
-          sed -i \
-            -e 's/var distance := u.global_position.distance_to(at)/var distance: float = u.global_position.distance_to(at)/' \
-            -e 's/var falloff := 1.0 - (distance \/ radius) \* 0.62/var falloff: float = 1.0 - (distance \/ radius) * 0.62/' \
-            -e 's/var amount := base_damage \* falloff/var amount: float = base_damage * falloff/' \
-            "$RUNNER_TEMP/project/starfront_work/scripts/main.gd"
-          sed -i \
-            -e 's/var ratio := clampf(hp \/ max_hp, 0.0, 1.0)/var ratio: float = clampf(hp \/ max_hp, 0.0, 1.0)/' \
-            -e 's/var ratio := u.hp \/ u.max_hp/var ratio: float = float(u.hp) \/ maxf(0.001, float(u.max_hp))/' \
-            "$RUNNER_TEMP/project/starfront_work/scripts/unit.gd"
-          PROJECT_FILE="$RUNNER_TEMP/project/starfront_work/project.godot"
-          grep -q 'textures/vram_compression/import_etc2_astc' "$PROJECT_FILE" || sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' "$PROJECT_FILE"
+
+      - name: Apply v0.4.0 mobile UX and roster patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$RUNNER_TEMP/project/starfront_work"
+          base64 --decode patches/v10_core.patch.gz.b64 | gzip -d > "$RUNNER_TEMP/v10_core.patch"
+          patch --batch --forward --fuzz=3 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v10_core.patch"
+          grep -q 'window/handheld/orientation=0' "$PROJECT_DIR/project.godot"
+          grep -q 'root.mouse_filter = Control.MOUSE_FILTER_IGNORE' "$PROJECT_DIR/scripts/main.gd"
+
+      - name: Fetch CC0 Kenney Space Kit models
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash "$PROJECT_DIR/tools/fetch_open_assets.sh"
+          test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -52,7 +57,6 @@ jobs:
       - name: Install Android build packages
         shell: bash
         run: |
-          # Android setup action already accepted the SDK licenses.
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-36" \
@@ -95,12 +99,12 @@ jobs:
           GODOT="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           mkdir -p "$PROJECT_DIR/build"
           "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.3.0-debug.apk"
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.3.0-debug.apk"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.3.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.3.0-debug.apk
+          name: STARFRONT-v0.4.0-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.4.0-debug.apk
           if-no-files-found: error
