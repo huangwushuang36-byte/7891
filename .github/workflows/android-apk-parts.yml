@@ -40,6 +40,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit"
+          cp tools/fetch_open_assets.sh "$PROJECT_DIR/tools/fetch_open_assets.sh"
+          cp THIRD_PARTY_NOTICES.md "$PROJECT_DIR/THIRD_PARTY_NOTICES.md"
+          cp assets/models/kenney-spacekit/README_SOURCE.md "$PROJECT_DIR/assets/models/kenney-spacekit/README_SOURCE.md"
           bash "$PROJECT_DIR/tools/fetch_open_assets.sh"
           test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
 
