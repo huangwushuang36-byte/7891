@@ -59,9 +59,11 @@ jobs:
           cp assets/models/kenney-spacekit/README_SOURCE.md "$PROJECT_DIR/assets/models/kenney-spacekit/README_SOURCE.md"
           bash "$PROJECT_DIR/tools/fetch_open_assets.sh"
           test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
-          test "$(find "$PROJECT_DIR/assets/models/quaternius-ultimate-space-kit" -type f -iname '*.glb' | wc -l)" -ge 80
+          test "$(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)" -ge 1500
+          test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
           echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
-          echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-ultimate-space-kit" -type f -iname '*.glb' | wc -l)"
+          echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
+          du -sh "$PROJECT_DIR/assets/models"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
