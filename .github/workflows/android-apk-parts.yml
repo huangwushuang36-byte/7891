@@ -25,6 +25,12 @@ jobs:
           tar -xJf "$RUNNER_TEMP/starfront.tar.xz" -C "$RUNNER_TEMP/project"
           echo "PROJECT_DIR=$RUNNER_TEMP/project/starfront_work" >> "$GITHUB_ENV"
           test -s "$RUNNER_TEMP/project/starfront_work/project.godot"
+          # Keep explicit numeric types for values derived from the untyped unit array.
+          sed -i \
+            -e 's/var distance := u.global_position.distance_to(at)/var distance: float = u.global_position.distance_to(at)/' \
+            -e 's/var falloff := 1.0 - (distance \/ radius) \* 0.62/var falloff: float = 1.0 - (distance \/ radius) * 0.62/' \
+            -e 's/var amount := base_damage \* falloff/var amount: float = base_damage * falloff/' \
+            "$RUNNER_TEMP/project/starfront_work/scripts/main.gd"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
