@@ -35,6 +35,8 @@ jobs:
             -e 's/var ratio := clampf(hp \/ max_hp, 0.0, 1.0)/var ratio: float = clampf(hp \/ max_hp, 0.0, 1.0)/' \
             -e 's/var ratio := u.hp \/ u.max_hp/var ratio: float = float(u.hp) \/ maxf(0.001, float(u.max_hp))/' \
             "$RUNNER_TEMP/project/starfront_work/scripts/unit.gd"
+          PROJECT_FILE="$RUNNER_TEMP/project/starfront_work/project.godot"
+          grep -q 'textures/vram_compression/import_etc2_astc' "$PROJECT_FILE" || sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' "$PROJECT_FILE"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
