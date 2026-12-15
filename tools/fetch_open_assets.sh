@@ -21,21 +21,22 @@ if [[ "$COUNT" -lt 150 ]]; then
 fi
 echo "Imported $COUNT Kenney Space Kit GLB models."
 
-QUAT_DEST="$ROOT/assets/models/quaternius-ultimate-space-kit"
+QUAT_DEST="$ROOT/assets/models/quaternius-library"
 QUAT_COUNT=0
 if [[ -d "$QUAT_DEST" ]]; then
   QUAT_COUNT="$(find "$QUAT_DEST" -type f -iname '*.glb' | wc -l | tr -d ' ')"
 fi
-if [[ "$QUAT_COUNT" -lt 80 ]]; then
-  curl -fL --retry 3 --retry-delay 2 \
-    "https://opengameart.org/sites/default/files/ultimate_space_kit-glb.zip" \
-    -o "$TMP/ultimate_space_kit-glb.zip"
+if [[ "$QUAT_COUNT" -lt 1500 ]]; then
+  git clone --depth 1 --filter=blob:none --sparse https://github.com/trebeljahr/quaternius-showcase.git "$TMP/quaternius"
+  git -C "$TMP/quaternius" sparse-checkout set public/glb LICENSES.md
   mkdir -p "$QUAT_DEST"
-  unzip -q -o "$TMP/ultimate_space_kit-glb.zip" -d "$QUAT_DEST"
+  cp -a "$TMP/quaternius/public/glb/." "$QUAT_DEST/"
+  cp "$TMP/quaternius/LICENSES.md" "$QUAT_DEST/LICENSES.md"
   QUAT_COUNT="$(find "$QUAT_DEST" -type f -iname '*.glb' | wc -l | tr -d ' ')"
 fi
-if [[ "$QUAT_COUNT" -lt 80 ]]; then
-  echo "Expected at least 80 Quaternius GLB models, found $QUAT_COUNT" >&2
+QUAT_BYTES="$(du -sb "$QUAT_DEST" | cut -f1)"
+if [[ "$QUAT_COUNT" -lt 1500 || "$QUAT_BYTES" -lt 180000000 ]]; then
+  echo "Expected 1,500+ Quaternius GLB files and 180 MB; found $QUAT_COUNT files / $QUAT_BYTES bytes" >&2
   exit 1
 fi
-echo "Imported $QUAT_COUNT Quaternius Ultimate Space Kit GLB models."
+echo "Imported $QUAT_COUNT Quaternius CC0 GLB models ($QUAT_BYTES bytes)."
