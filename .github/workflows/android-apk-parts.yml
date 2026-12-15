@@ -35,6 +35,19 @@ jobs:
           patch --batch --forward --fuzz=3 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v10_core.patch"
           grep -q 'window/handheld/orientation=0' "$PROJECT_DIR/project.godot"
           grep -q 'root.mouse_filter = Control.MOUSE_FILTER_IGNORE' "$PROJECT_DIR/scripts/main.gd"
+          # Godot 4.8 requires explicit numeric types when values originate in Variant arrays.
+          sed -i \
+            -e 's/var distance := u.global_position.distance_to(at)/var distance: float = u.global_position.distance_to(at)/' \
+            -e 's/var falloff := 1.0 - (distance \/ radius) \* 0.62/var falloff: float = 1.0 - (distance \/ radius) * 0.62/' \
+            -e 's/var amount := base_damage \* falloff/var amount: float = base_damage * falloff/' \
+            -e 's/var offset := Vector3(cos(angle) \* 1.9, 0.12, sin(angle) \* 1.9)/var offset: Vector3 = Vector3(cos(angle) * 1.9, 0.12, sin(angle) * 1.9)/' \
+            -e 's/var offset := unit.global_position - other.global_position/var offset: Vector3 = unit.global_position - other.global_position/' \
+            -e 's/var distance := offset.length()/var distance: float = offset.length()/' \
+            -e 's/var required := unit.separation_radius + other.separation_radius/var required: float = unit.separation_radius + other.separation_radius/' \
+            -e 's/var direction := offset.normalized()/var direction: Vector3 = offset.normalized()/' \
+            -e 's/var distance := points\[0\].distance_to(points\[1\])/var distance: float = points[0].distance_to(points[1])/' \
+            "$PROJECT_DIR/scripts/main.gd"
+          sed -i 's/var distance := to_target.length()/var distance: float = to_target.length()/' "$PROJECT_DIR/scripts/unit.gd"
 
       - name: Fetch CC0 Kenney Space Kit models
         shell: bash
