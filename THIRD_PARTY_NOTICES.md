@@ -6,12 +6,12 @@
 - License: CC0 1.0 Universal.
 - Mirror: https://github.com/lampe-games/godot-open-rts/tree/main/assets/models/kenney-spacekit
 
-## Quaternius — Ultimate Space Kit
-- Official pack page: https://quaternius.com/packs/ultimatespacekit.html
-- OpenGameArt mirror: https://opengameart.org/content/ultimate-space-kit-by-quaternius
-- Content: 92 space-themed models including animated characters, enemies, mechs, ships, and props.
-- License: CC0 1.0 Universal (official Quaternius page and OGA entry).
-- GLB download: https://opengameart.org/sites/default/files/ultimate_space_kit-glb.zip
+## Quaternius model library
+- Source repository: https://github.com/trebeljahr/quaternius-showcase
+- Only `public/glb/` and `LICENSES.md` are fetched; no showcase application code is copied.
+- The source `LICENSES.md` maps 32 Quaternius packs to their official pages, marks them CC0-1.0, and records that the list was checked against quaternius.com on 2026-10-10. It warns against adding newer QAL packs.
+- Current source tree: 1,545 GLB models, 190,428,064 bytes (~181.6 MiB).
+- Included license inventory: `assets/models/quaternius-library/LICENSES.md`.
 
 ## Open-source RTS references
 - https://github.com/lampe-games/godot-open-rts — MIT-licensed Godot RTS reference.
