@@ -40,7 +40,7 @@ jobs:
       - name: Install Android build packages
         shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null
+          # Android setup action already accepted the SDK licenses.
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-36" \
