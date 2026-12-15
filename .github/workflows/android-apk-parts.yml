@@ -126,6 +126,7 @@ jobs:
           GODOT="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           mkdir -p "$PROJECT_DIR/build"
           "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit
+          "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120
           "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
           test -s "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
 
