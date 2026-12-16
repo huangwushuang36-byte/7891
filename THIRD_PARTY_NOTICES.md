@@ -1,20 +1,23 @@
-# Third-party notices
+# Third-party asset and code notices
 
-## Kenney — Space Kit
+## Kenney Space Kit
 - Official asset page: https://kenney.nl/assets/space-kit
-- Content: 150+ modular 3D space models; build fetches 153 GLB models.
+- Content: modular 3D space models; downloaded through the godot-open-rts mirror.
 - License: CC0 1.0 Universal.
-- Mirror: https://github.com/lampe-games/godot-open-rts/tree/main/assets/models/kenney-spacekit
 
-## Quaternius model library
-- Source repository: https://github.com/trebeljahr/quaternius-showcase
-- Only `public/glb/` and `LICENSES.md` are fetched; no showcase application code is copied.
-- The source `LICENSES.md` maps 32 Quaternius packs to their official pages, marks them CC0-1.0, and records that the list was checked against quaternius.com on 2026-10-10. It warns against adding newer QAL packs.
-- Current source tree: 1,545 GLB models, 190,428,064 bytes (~181.6 MiB).
-- Included license inventory: `assets/models/quaternius-library/LICENSES.md`.
+## Shooter Asset Library (Kenney + Quaternius models)
+- Source: https://github.com/Touhid-HZ/shooter-asset-library
+- Only the 32 unit-body GLBs, 32 weapon GLBs and selected battle-theater environment GLBs are downloaded.
+- The upstream `ATTRIBUTION.md` identifies the redistributed Kenney and Quaternius model packs as CC0 1.0 Universal.
+- Upstream license inventory: https://github.com/Touhid-HZ/shooter-asset-library/blob/main/ATTRIBUTION.md
+
+## Quaternius Animated Mech Pack
+- Source: https://github.com/trebeljahr/quaternius-showcase
+- Only George, Leela, Mike and Stan GLBs are downloaded for the Haodongshen fusion model.
+- License: CC0 1.0 according to the upstream Quaternius license inventory.
 
 ## Open-source RTS references
 - https://github.com/lampe-games/godot-open-rts — MIT-licensed Godot RTS reference.
-- https://github.com/openclawaimac/godot-rts-advanced-lite — MIT-licensed reference for formation, selection, camera and separation concepts. STARFRONT's implementations are independently written.
+- https://github.com/openclawaimac/godot-rts-advanced-lite — MIT-licensed reference for formation, selection, camera and separation concepts.
 
 No source code or art from the commercial game Totally Accurate Battle Simulator is included.
