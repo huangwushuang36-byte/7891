@@ -83,6 +83,13 @@ func _weapon_color(node: Node) -> Color:
 		return Color(0.5, 0.28, 1.0)
 	if "void" in label or "singularity" in label:
 		return Color(0.85, 0.18, 1.0)
+	var power := _number(node, "damage", _number(node, "base_damage", 20.0))
+	if power >= 220.0:
+		return Color(1.0, 0.22, 0.055)
+	if power >= 100.0:
+		return Color(0.9, 0.25, 1.0)
+	if power >= 50.0:
+		return Color(1.0, 0.72, 0.16)
 	return Color(0.13, 0.75, 1.0)
 
 func _material(color: Color, energy: float, alpha: float = 1.0) -> StandardMaterial3D:
@@ -592,10 +599,10 @@ func _launch_campaign_chapter(label: String, amount: int) -> void:
 				templates.append(obj as Node3D)
 	if templates.is_empty():
 		for data in _units.values():
-			var obj: Object = (data.ref as WeakRef).get_ref()
-			if is_instance_valid(obj) and obj is Node3D and _has_prop(obj, "team"):
-				templates.append(obj as Node3D)
-				friendly_team = int(obj.get("team"))
+			var fallback_obj: Object = (data.ref as WeakRef).get_ref()
+			if is_instance_valid(fallback_obj) and fallback_obj is Node3D and _has_prop(fallback_obj, "team"):
+				templates.append(fallback_obj as Node3D)
+				friendly_team = int(fallback_obj.get("team"))
 				break
 	if templates.is_empty():
 		_campaign_status.text = "先部署双方部队，再选择章节。"
