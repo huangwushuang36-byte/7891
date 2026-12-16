@@ -21,6 +21,7 @@ func _ready() -> void:
 	_build_sounds()
 	call_deferred("_scan_scene")
 	call_deferred("_build_hud")
+	call_deferred("set_battlefield", 0)
 
 func _process(delta: float) -> void:
 	_scan_clock -= delta
@@ -507,53 +508,75 @@ func _build_hud() -> void:
 	_hud.name = "STARFRONT_BattlePresentationHUD"
 	_hud.layer = 28
 	get_tree().root.add_child(_hud)
-	var panel := PanelContainer.new()
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.offset_left = -236.0
-	panel.offset_right = -10.0
-	panel.offset_top = 82.0
-	panel.offset_bottom = 250.0
-	_hud.add_child(panel)
+	_primary_panel = PanelContainer.new()
+	_primary_panel.anchor_left = 1.0
+	_primary_panel.anchor_right = 1.0
+	_primary_panel.offset_left = -236.0
+	_primary_panel.offset_right = -10.0
+	_primary_panel.offset_top = 78.0
+	_primary_panel.offset_bottom = 308.0
+	_hud.add_child(_primary_panel)
 	var column := VBoxContainer.new()
-	panel.add_child(column)
+	_primary_panel.add_child(column)
 	var title := Label.new()
-	title.text = "战场战术 / 超级武器"
+	title.text = "STARFRONT · 战场指挥"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var dim := Button.new()
 	dim.text = "二向箔 · 二维化"
-	dim.custom_minimum_size = Vector2(208.0, 38.0)
+	dim.custom_minimum_size = Vector2(208.0, 34.0)
 	dim.pressed.connect(play_dimensional_sheet)
 	column.add_child(dim)
 	var proton := Button.new()
 	proton.text = "质子 · 天基贯穿"
-	proton.custom_minimum_size = Vector2(208.0, 38.0)
+	proton.custom_minimum_size = Vector2(208.0, 34.0)
 	proton.pressed.connect(_on_proton_pressed)
 	column.add_child(proton)
+	var ultimate := Button.new()
+	ultimate.text = "皓动神 · 万机归一"
+	ultimate.custom_minimum_size = Vector2(208.0, 40.0)
+	ultimate.pressed.connect(deploy_haodong_shen)
+	column.add_child(ultimate)
+	var map_picker := OptionButton.new()
+	map_picker.custom_minimum_size = Vector2(208.0, 32.0)
+	for map_name in BATTLEFIELD_NAMES:
+		map_picker.add_item("战场：" + map_name)
+	map_picker.select(_map_index)
+	map_picker.item_selected.connect(_on_battlefield_selected)
+	column.add_child(map_picker)
 	var campaign := Button.new()
-	campaign.text = "战役章节 ▾"
+	campaign.text = "战役章节 · 8个战场"
 	campaign.custom_minimum_size = Vector2(208.0, 34.0)
 	campaign.pressed.connect(_toggle_campaign_panel)
 	column.add_child(campaign)
+
 	_campaign_panel = PanelContainer.new()
 	_campaign_panel.visible = false
-	_campaign_panel.anchor_left = 1.0
-	_campaign_panel.anchor_right = 1.0
-	_campaign_panel.offset_left = -236.0
-	_campaign_panel.offset_right = -10.0
-	_campaign_panel.offset_top = 256.0
-	_campaign_panel.offset_bottom = 438.0
+	_campaign_panel.anchor_left = 0.0
+	_campaign_panel.anchor_right = 0.0
+	_campaign_panel.offset_left = 10.0
+	_campaign_panel.offset_right = 238.0
+	_campaign_panel.offset_top = 78.0
+	_campaign_panel.offset_bottom = 340.0
 	_hud.add_child(_campaign_panel)
 	var missions := VBoxContainer.new()
 	_campaign_panel.add_child(missions)
 	_campaign_status = Label.new()
 	_campaign_status.text = "选择战役章节"
 	missions.add_child(_campaign_status)
-	_add_campaign_button(missions, "第02章 · 外环封锁", 6)
-	_add_campaign_button(missions, "第03章 · 泰坦反击", 4)
-	_add_campaign_button(missions, "第04章 · 奇点遗迹", 8)
-	_add_campaign_button(missions, "第05章 · 母舰防线", 10)
+	var mission_scroll := ScrollContainer.new()
+	mission_scroll.custom_minimum_size = Vector2(210.0, 220.0)
+	mission_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	missions.add_child(mission_scroll)
+	var mission_list := VBoxContainer.new()
+	mission_scroll.add_child(mission_list)
+	_add_campaign_button(mission_list, "第02章 · 外环封锁", 6)
+	_add_campaign_button(mission_list, "第03章 · 泰坦反击", 8)
+	_add_campaign_button(mission_list, "第04章 · 奇点遗迹", 10)
+	_add_campaign_button(mission_list, "第05章 · 母舰防线", 12)
+	_add_campaign_button(mission_list, "第06章 · 皓动神降临", 14)
+	_add_campaign_button(mission_list, "第07章 · 黑域歼灭", 16)
+	_add_campaign_button(mission_list, "第08章 · 星环终局", 18)
 
 func _toggle_campaign_panel() -> void:
 	_campaign_panel.visible = not _campaign_panel.visible
@@ -566,6 +589,17 @@ func _add_campaign_button(parent: VBoxContainer, label: String, amount: int) -> 
 	parent.add_child(button)
 
 func _launch_campaign_chapter(label: String, amount: int) -> void:
+	if "外环" in label:
+		set_battlefield(0)
+	elif "泰坦" in label:
+		set_battlefield(1)
+	elif "奇点" in label or "黑域" in label:
+		set_battlefield(2)
+	elif "母舰" in label or "星环" in label:
+		set_battlefield(4)
+	elif "皓动神" in label:
+		set_battlefield(3)
+		deploy_haodong_shen()
 	var templates: Array[Node3D] = []
 	for data in _units.values():
 		var obj: Object = (data.ref as WeakRef).get_ref()
@@ -578,6 +612,7 @@ func _launch_campaign_chapter(label: String, amount: int) -> void:
 	var root := get_tree().current_scene
 	if root == null:
 		return
+	var created_enemies := 0
 	for i in range(amount):
 		var source: Node3D = templates[i % templates.size()]
 		var clone: Node = source.duplicate()
@@ -595,7 +630,12 @@ func _launch_campaign_chapter(label: String, amount: int) -> void:
 			spawned.set("attack_target", null)
 		if _has_prop(spawned, "path"):
 			spawned.set("path", PackedVector3Array())
-	_campaign_status.text = label + "：增援部队已加入"
+	_campaign_targets_remaining = created_enemies
+	if created_enemies <= 0:
+		_campaign_active = false
+		_campaign_status.text = label + "：未能生成敌军，请重新部署部队。"
+		return
+	_campaign_status.text = label + "：敌军 " + str(created_enemies) + " / 全部歼灭"
 	_campaign_panel.visible = false
 	_play_sfx("launch", _battle_center(), -5.0)
 
@@ -608,6 +648,9 @@ func _build_sounds() -> void:
 	_sounds["proton"] = _make_sound(1.2, 180.0, 980.0, 0.76, 0.58)
 	_sounds["launch"] = _make_sound(0.38, 260.0, 90.0, 0.45, 0.4)
 	_sounds["deny"] = _make_sound(0.16, 160.0, 90.0, 0.2, 0.25)
+	_sounds["haodong"] = _make_haodong_sound(3.35)
+	_sounds["haodong_land"] = _make_sound(1.45, 72.0, 32.0, 0.9, 0.9)
+	_sounds["haodong_fire"] = _make_sound(0.82, 1450.0, 85.0, 0.8, 0.55)
 
 func _make_sound(duration: float, f0: float, f1: float, tone_mix: float, noise_mix: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -642,3 +685,270 @@ func _play_sfx(kind: String, at: Vector3, volume: float) -> void:
 	player.global_position = at
 	player.finished.connect(player.queue_free)
 	player.play()
+
+func _on_battlefield_selected(index: int) -> void:
+	set_battlefield(index)
+
+func _battlefield_palette(index: int) -> Array:
+	match index:
+		0:
+			return [Color(0.08, 0.52, 0.9), Color(0.2, 0.92, 1.0), Color(0.05, 0.12, 0.24)]
+		1:
+			return [Color(0.95, 0.31, 0.07), Color(1.0, 0.72, 0.2), Color(0.22, 0.055, 0.025)]
+		2:
+			return [Color(0.52, 0.16, 0.92), Color(0.86, 0.36, 1.0), Color(0.075, 0.035, 0.16)]
+		3:
+			return [Color(0.34, 0.72, 0.92), Color(0.82, 0.96, 1.0), Color(0.1, 0.22, 0.36)]
+		_:
+			return [Color(0.16, 0.72, 0.62), Color(0.55, 1.0, 0.88), Color(0.025, 0.14, 0.16)]
+
+func set_battlefield(index: int) -> void:
+	_map_index = posmod(index, BATTLEFIELD_NAMES.size())
+	var world: Node = get_tree().current_scene
+	if world == null:
+		world = get_tree().root
+	if is_instance_valid(_map_root):
+		_map_root.queue_free()
+	_map_root = Node3D.new()
+	_map_root.name = "STARFRONT_Battlefield"
+	world.add_child(_map_root)
+	var palette := _battlefield_palette(_map_index)
+	var primary: Color = palette[0]
+	var glow: Color = palette[1]
+	var dark: Color = palette[2]
+	var center := _battle_center()
+
+	var floor_overlay := MeshInstance3D.new()
+	floor_overlay.name = "BiomeFloorOverlay"
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(150.0, 150.0)
+	floor_overlay.mesh = floor_mesh
+	var floor_mat := _material(primary, 0.55, 0.16)
+	floor_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	floor_overlay.material_override = floor_mat
+	_map_root.add_child(floor_overlay)
+	floor_overlay.global_position = center + Vector3(0.0, -0.025, 0.0)
+
+	var outer_ring := MeshInstance3D.new()
+	outer_ring.name = "ArenaPerimeter"
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 47.0
+	ring_mesh.outer_radius = 47.7
+	outer_ring.mesh = ring_mesh
+	outer_ring.material_override = _material(glow, 2.6)
+	_map_root.add_child(outer_ring)
+	outer_ring.global_position = center + Vector3(0.0, 0.08, 0.0)
+
+	# Peripheral megastructures leave the central deployment zone clear.
+	for i in range(22):
+		var angle := TAU * float(i) / 22.0 + _rng.randf_range(-0.08, 0.08)
+		var radius := _rng.randf_range(39.0, 59.0)
+		var height := _rng.randf_range(5.0, 13.0)
+		var position := center + Vector3(cos(angle) * radius, height * 0.5, sin(angle) * radius)
+		var tower := MeshInstance3D.new()
+		var tower_mesh := CylinderMesh.new()
+		tower_mesh.top_radius = _rng.randf_range(0.12, 0.48)
+		tower_mesh.bottom_radius = _rng.randf_range(0.9, 1.8)
+		tower_mesh.height = height
+		tower.mesh = tower_mesh
+		tower.material_override = _material(dark if i % 3 == 0 else primary.darkened(0.35), 0.75)
+		_map_root.add_child(tower)
+		tower.global_position = position
+		tower.rotation.y = angle
+		var crown := MeshInstance3D.new()
+		var crown_mesh := TorusMesh.new()
+		crown_mesh.inner_radius = 0.8
+		crown_mesh.outer_radius = 1.05
+		crown.mesh = crown_mesh
+		crown.material_override = _material(glow, 3.2)
+		_map_root.add_child(crown)
+		crown.global_position = position + Vector3(0.0, height * 0.48, 0.0)
+		crown.scale = Vector3.ONE * _rng.randf_range(0.8, 1.5)
+
+	# Crystalline pylons and ruins give each biome a different silhouette.
+	for i in range(14):
+		var angle := TAU * (float(i) + 0.5) / 14.0
+		var radius := _rng.randf_range(32.0, 55.0)
+		var height := _rng.randf_range(2.5, 7.5)
+		var crystal := MeshInstance3D.new()
+		var crystal_mesh := CylinderMesh.new()
+		crystal_mesh.top_radius = 0.025
+		crystal_mesh.bottom_radius = _rng.randf_range(0.45, 1.1)
+		crystal_mesh.height = height
+		crystal.mesh = crystal_mesh
+		crystal.material_override = _material(glow if i % 2 == 0 else primary, 2.7)
+		_map_root.add_child(crystal)
+		crystal.global_position = center + Vector3(cos(angle) * radius, height * 0.5, sin(angle) * radius)
+		crystal.rotation_degrees = Vector3(_rng.randf_range(-12.0, 12.0), rad_to_deg(angle), _rng.randf_range(-14.0, 14.0))
+
+	# Broken plates and energy conduits form readable lanes around the arena.
+	for i in range(12):
+		var angle := TAU * float(i) / 12.0
+		var lane := MeshInstance3D.new()
+		var lane_mesh := BoxMesh.new()
+		lane_mesh.size = Vector3(13.0, 0.08, 0.18)
+		lane.mesh = lane_mesh
+		lane.material_override = _material(glow, 2.8)
+		_map_root.add_child(lane)
+		lane.global_position = center + Vector3(cos(angle) * 23.0, 0.09, sin(angle) * 23.0)
+		lane.rotation.y = angle
+
+	for i in range(5):
+		var light := OmniLight3D.new()
+		light.light_color = glow
+		light.light_energy = 1.3
+		light.omni_range = 22.0
+		_map_root.add_child(light)
+		var angle := TAU * float(i) / 5.0
+		light.global_position = center + Vector3(cos(angle) * 34.0, 9.0, sin(angle) * 34.0)
+
+	var subtitle := "地形环带已重构 · 中央布阵区保持开放"
+	_announce_banner("战场切换 · " + BATTLEFIELD_NAMES[_map_index], subtitle, glow)
+
+func _announce_banner(heading: String, subheading: String, color: Color) -> void:
+	if not is_instance_valid(_hud):
+		return
+	var panel := VBoxContainer.new()
+	panel.name = "STARFRONT_Announcement"
+	panel.anchor_left = 0.12
+	panel.anchor_right = 0.88
+	panel.anchor_top = 0.12
+	panel.anchor_bottom = 0.12
+	panel.offset_top = 0.0
+	panel.offset_bottom = 78.0
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(panel)
+	var title := Label.new()
+	title.text = heading
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 27)
+	title.add_theme_color_override("font_color", color)
+	title.add_theme_color_override("font_outline_color", Color(0.01, 0.025, 0.07, 1.0))
+	title.add_theme_constant_override("outline_size", 7)
+	panel.add_child(title)
+	var detail := Label.new()
+	detail.text = subheading
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail.add_theme_font_size_override("font_size", 13)
+	detail.add_theme_color_override("font_color", Color(0.78, 0.9, 1.0))
+	panel.add_child(detail)
+	panel.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(panel, "modulate:a", 1.0, 0.22)
+	tween.tween_interval(1.8)
+	tween.tween_property(panel, "modulate:a", 0.0, 0.7)
+	tween.tween_callback(panel.queue_free)
+
+func deploy_haodong_shen() -> void:
+	if _hero_ref != null:
+		var previous: Object = _hero_ref.get_ref()
+		if is_instance_valid(previous):
+			if _has_prop(previous, "hp") and float(previous.get("hp")) > 0.0:
+				_announce_banner("皓动神已在战场", "万机归一核心保持在线", Color(0.2, 0.94, 1.0))
+				return
+	var world: Node = get_tree().current_scene
+	if world == null:
+		world = get_tree().root
+	var hero_script := load("res://scripts/haodong_shen_unit.gd") as Script
+	if hero_script == null:
+		push_error("HAODONG SHEN: unit script missing")
+		return
+	var hero := hero_script.new() as CharacterBody3D
+	if hero == null:
+		push_error("HAODONG SHEN: unit instance failed")
+		return
+	hero.set("team", 0)
+	world.add_child(hero)
+	var landing := _battle_center() + Vector3(0.0, 0.0, -4.0)
+	hero.global_position = landing + Vector3(0.0, 27.0, 0.0)
+	_hero_ref = weakref(hero)
+	_haodong_arrival(hero, landing)
+
+func _haodong_arrival(hero: CharacterBody3D, landing: Vector3) -> void:
+	_play_sfx("haodong", landing + Vector3(0.0, 12.0, 0.0), -1.0)
+	var column := MeshInstance3D.new()
+	var column_mesh := CylinderMesh.new()
+	column_mesh.top_radius = 0.22
+	column_mesh.bottom_radius = 5.2
+	column_mesh.height = 30.0
+	column.mesh = column_mesh
+	column.material_override = _material(Color(0.22, 0.86, 1.0), 8.0, 0.72)
+	_fx_root.add_child(column)
+	column.global_position = landing + Vector3(0.0, 14.0, 0.0)
+	column.scale = Vector3(0.06, 1.0, 0.06)
+	var column_tween := create_tween()
+	column_tween.tween_property(column, "scale", Vector3.ONE, 0.42).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	column_tween.tween_interval(1.35)
+	column_tween.tween_property(column, "scale", Vector3(0.02, 1.0, 0.02), 0.45)
+	column_tween.tween_callback(column.queue_free)
+	_ring(landing, Color(0.23, 0.86, 1.0), 24.0, 2.0)
+	_ring(landing + Vector3(0.0, 4.5, 0.0), Color(0.8, 0.42, 1.0), 13.0, 1.8)
+	_ring(landing + Vector3(0.0, 8.5, 0.0), Color(1.0, 0.76, 0.25), 8.0, 1.55)
+	_spawn_particles(landing, Color(0.25, 0.9, 1.0), 170, 1.8, 15.0)
+	_spawn_particles(landing + Vector3(0.0, 9.0, 0.0), Color(0.88, 0.55, 1.0), 80, 1.15, 8.5)
+	_flash(landing + Vector3(0.0, 7.0, 0.0), Color(0.25, 0.9, 1.0), 18.0, 42.0, 1.35)
+	var landing_tween := create_tween()
+	landing_tween.tween_property(hero, "global_position", landing, 2.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	landing_tween.tween_callback(_haodong_landed.bind(hero, landing))
+	_announce_banner("皓动神 · 万机归一", "所有机甲协议融合完成 / 终极战斗体已降临", Color(0.32, 0.94, 1.0))
+
+func _haodong_landed(hero: CharacterBody3D, landing: Vector3) -> void:
+	if not is_instance_valid(hero):
+		return
+	_play_sfx("haodong_land", landing, -1.0)
+	_spawn_particles(landing, Color(0.28, 0.9, 1.0), 230, 1.25, 19.0)
+	_spawn_particles(landing + Vector3(0.0, 2.5, 0.0), Color(1.0, 0.72, 0.25), 110, 0.9, 12.0)
+	_ring(landing, Color(0.22, 0.86, 1.0), 34.0, 1.25)
+	_ring(landing, Color(1.0, 0.68, 0.22), 18.0, 0.95)
+	_flash(landing, Color(0.24, 0.88, 1.0), 22.0, 56.0, 0.65)
+
+func hero_attack(attacker: Node3D, target: Node3D) -> void:
+	if not is_instance_valid(attacker) or not is_instance_valid(target):
+		return
+	var origin := attacker.global_position + Vector3(0.0, 6.0, -0.9)
+	var destination := target.global_position + Vector3(0.0, 2.5, 0.0)
+	var direction := destination - origin
+	var length := maxf(1.0, direction.length())
+	for shot in range(3):
+		var beam := MeshInstance3D.new()
+		var beam_mesh := BoxMesh.new()
+		beam_mesh.size = Vector3(0.42 - float(shot) * 0.06, 0.42 - float(shot) * 0.06, length)
+		beam.mesh = beam_mesh
+		var beam_color := Color(0.2, 0.88, 1.0) if shot != 1 else Color(1.0, 0.72, 0.24)
+		beam.material_override = _material(beam_color, 7.5)
+		_fx_root.add_child(beam)
+		beam.global_position = origin + direction * (0.5 + float(shot - 1) * 0.035)
+		beam.look_at(destination + Vector3(0.0, float(shot - 1) * 0.35, 0.0), Vector3.UP)
+		var tween := create_tween()
+		tween.tween_interval(0.18 + float(shot) * 0.04)
+		tween.tween_callback(beam.queue_free)
+	_spawn_particles(destination, Color(0.25, 0.9, 1.0), 42, 0.55, 9.0)
+	_flash(destination, Color(0.23, 0.89, 1.0), 7.5, 18.0, 0.28)
+	_ring(destination, Color(0.8, 0.42, 1.0), 5.0, 0.48)
+	_play_sfx("haodong_fire", origin, -2.0)
+	if target.has_method("take_damage"):
+		target.call("take_damage", 2600.0)
+
+func _make_haodong_sound(duration: float) -> AudioStreamWAV:
+	var rate := 22050
+	var count := int(duration * float(rate))
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / float(maxi(1, count - 1))
+		var fade_in := minf(1.0, t * 5.0)
+		var envelope := fade_in * pow(1.0 - t, 0.72)
+		var low_freq := 42.0 + 18.0 * sin(t * 2.4)
+		var chord := sin(TAU * (110.0 + 26.0 * t) * t)
+		var overtone := sin(TAU * (220.0 + 70.0 * t) * t + 0.4)
+		var choir := sin(TAU * 329.63 * t) * 0.24 + sin(TAU * 440.0 * t) * 0.18
+		var sub := sin(TAU * low_freq * t) * 0.5
+		var shimmer := sin(TAU * (760.0 + 340.0 * t) * t) * 0.11
+		var sample := (sub + chord * 0.48 + overtone * 0.32 + choir + shimmer) * envelope * 0.82
+		data.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 27000.0))
+	var wave := AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = rate
+	wave.stereo = false
+	wave.data = data
+	return wave
