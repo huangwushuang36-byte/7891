@@ -79,6 +79,25 @@ jobs:
           echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
           du -sh "$PROJECT_DIR/assets/models"
 
+      - name: Package source snapshot for gameplay fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -cJf "$RUNNER_TEMP/starfront-v0.4.0-source.tar.xz" \
+            --exclude='./.godot' \
+            --exclude='./build' \
+            --exclude='./assets/models/kenney-spacekit/*.glb' \
+            --exclude='./assets/models/quaternius-library/*.glb' \
+            -C "$PROJECT_DIR" .
+          ls -lh "$RUNNER_TEMP/starfront-v0.4.0-source.tar.xz"
+
+      - name: Upload source snapshot for gameplay fixes
+        uses: actions/upload-artifact@v4
+        with:
+          name: STARFRONT-v0.4.0-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.4.0-source.tar.xz
+          if-no-files-found: error
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
