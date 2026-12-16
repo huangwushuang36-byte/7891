@@ -990,7 +990,9 @@ func hero_attack(attacker: Node3D, target: Node3D) -> void:
 	_flash(destination, Color(0.23, 0.89, 1.0), 7.5, 18.0, 0.28)
 	_ring(destination, Color(0.8, 0.42, 1.0), 5.0, 0.48)
 	_play_sfx("haodong_fire", origin, -2.0)
-	if target.has_method("take_damage"):
+	if target.has_method("receive_damage"):
+		target.call("receive_damage", 2600.0)
+	elif target.has_method("take_damage"):
 		target.call("take_damage", 2600.0)
 
 func _make_haodong_sound(duration: float) -> AudioStreamWAV:
