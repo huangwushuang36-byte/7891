@@ -22,6 +22,10 @@ const DARK := Color(0.035, 0.075, 0.13)
 
 func _ready() -> void:
 	name = "HAODONG_SHEN"
+	collision_layer = 2
+	collision_mask = 1
+	floor_snap_length = 0.22
+	safe_margin = 0.04
 	add_to_group("sf_combat_unit")
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
