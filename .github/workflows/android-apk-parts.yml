@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           PROJECT_DIR="$RUNNER_TEMP/project/starfront_work"
-          cat patches/v12_chunk_*.b64 | base64 --decode | gzip -d > "$RUNNER_TEMP/v12_parser.patch"
+          cat patches/v12_chunk_00.b64 patches/v12_chunk_01.b64 | base64 --decode | gzip -d > "$RUNNER_TEMP/v12_parser.patch"
           patch --batch --forward --fuzz=3 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v12_parser.patch"
           grep -q 'config/version="0.5.1"' "$PROJECT_DIR/project.godot"
           grep -q 'var can_afford: bool' "$PROJECT_DIR/scripts/main.gd"
