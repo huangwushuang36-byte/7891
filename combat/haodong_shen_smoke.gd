@@ -18,9 +18,9 @@ func _run() -> void:
 
 	director.call("set_battlefield", 2)
 	await process_frame
-	var map_root := root.find_child("STARFRONT_Battlefield", true, false)
+	var map_root := director.get("_map_root") as Node3D
 	if map_root == null or map_root.get_child_count() < 45:
-		push_error("HAODONG SHEN FAIL: battlefield scenery did not initialize")
+		push_error("HAODONG SHEN FAIL: battlefield scenery did not initialize (children=" + str(map_root.get_child_count() if map_root != null else -1) + ")")
 		quit(1)
 		return
 
