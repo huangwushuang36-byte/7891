@@ -73,6 +73,8 @@ jobs:
           grep -q 'func _start_campaign_mission()' "$PROJECT_DIR/scripts/main.gd"
           grep -q 'func _apply_vertical_motion' "$PROJECT_DIR/scripts/unit.gd"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+          # Use the imported Kenney battlefield set; the optional Draco-compressed Quaternius props are not supported by stock Godot.
+          sed -i 's/^    _spawn_quaternius_battlefield_assets()$/    # Quaternius optional props disabled: stock Godot has no Draco decoder./' "$PROJECT_DIR/scripts/main.gd"
 
       - name: Apply v0.5.1 GDScript parser hotfix
         shell: bash
