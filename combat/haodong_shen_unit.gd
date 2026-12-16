@@ -175,7 +175,7 @@ func _build_model() -> void:
 		_cylinder(_visual_root, "BackThruster_" + str(side), 0.38, 0.48, 0.42, Vector3(side * 1.03, 4.16, 1.18), CORE, Vector3.ZERO, 3.2)
 		for fin in range(3):
 			var y := 7.05 - float(fin) * 0.74
-			var x := side * (2.0 + float(fin) * 0.52)
+			var x: float = float(side) * (2.0 + float(fin) * 0.52)
 			_box(_visual_root, "BackWing_" + str(side) + "_" + str(fin), Vector3(1.55, 0.3, 0.62), Vector3(x, y, 1.16 + float(fin) * 0.1), WHITE, Vector3(0.0, 0.0, side * (-16.0 - float(fin) * 7.0)), 0.8)
 			_box(_visual_root, "BackWingLight_" + str(side) + "_" + str(fin), Vector3(1.2, 0.07, 0.1), Vector3(x, y + 0.18, 0.82 + float(fin) * 0.1), CORE, Vector3(0.0, 0.0, side * (-16.0 - float(fin) * 7.0)), 3.0)
 	_ring(_visual_root, "CrownHalo", Vector3(0.0, 9.22, 0.0), 2.28, GOLD, Vector3.ZERO, 2.2)
