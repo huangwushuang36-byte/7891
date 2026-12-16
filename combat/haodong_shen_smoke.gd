@@ -48,5 +48,21 @@ func _run() -> void:
 			push_error("HAODONG SHEN FAIL: exclusive audio cue missing " + sound_name)
 			quit(1)
 			return
-	print("HAODONG SHEN PASS: 5 battlefields, 8 campaign chapters, modular ultimate mech, deployment sequence and exclusive SFX")
+
+	var enemy_script := load("res://scripts/unit.gd") as Script
+	if enemy_script == null:
+		push_error("HAODONG SHEN FAIL: base combat unit script missing")
+		quit(1)
+		return
+	var enemy := enemy_script.new()
+	enemy.call("setup", "TITAN", 1)
+	root.add_child(enemy)
+	enemy.global_position = hero.global_position + Vector3(0.0, 0.0, -12.0)
+	var hp_before := float(enemy.get("hp"))
+	director.call("hero_attack", hero, enemy)
+	if float(enemy.get("hp")) >= hp_before:
+		push_error("HAODONG SHEN FAIL: ultimate beam did not damage the base BattleUnit")
+		quit(1)
+		return
+	print("HAODONG SHEN PASS: 5 battlefields, campaign, modular ultimate mech, animated deployment, exclusive SFX and real BattleUnit damage")
 	quit(0)
