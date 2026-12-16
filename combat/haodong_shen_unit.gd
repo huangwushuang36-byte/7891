@@ -11,6 +11,7 @@ var _attack_clock: float = 1.1
 var _scan_clock: float = 0.0
 var _target: Node3D
 var _dead: bool = false
+var _is_deploying: bool = true
 var _visual_root: Node3D
 
 const CORE := Color(0.18, 0.93, 1.0)
@@ -37,8 +38,11 @@ func _ready() -> void:
 	if director != null:
 		director.call_deferred("_register_unit", self)
 
+func finish_deployment() -> void:
+	_is_deploying = false
+
 func _physics_process(delta: float) -> void:
-	if _dead:
+	if _dead or _is_deploying:
 		return
 	_scan_clock -= delta
 	if _scan_clock <= 0.0:
