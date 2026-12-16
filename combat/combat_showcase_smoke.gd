@@ -20,7 +20,7 @@ func _run() -> void:
 			quit(1)
 			return
 	for model_name in ["George.glb", "Leela.glb", "Mike.glb", "Stan.glb"]:
-		var model_path := "res://assets/models/quaternius-library/mech_pack/" + model_name
+		var model_path: String = "res://assets/models/quaternius-library/mech_pack/" + String(model_name)
 		if not ResourceLoader.exists(model_path):
 			push_error("COMBAT SHOWCASE FAIL: missing CC0 mech model " + model_name)
 			quit(1)
