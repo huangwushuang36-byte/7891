@@ -831,6 +831,7 @@ func summon_haodongshen() -> void:
 	var center := _battle_center()
 	boss.global_position = center + Vector3(0.0, 0.0, 7.5)
 	boss.set_meta("sf_haodongshen", true)
+	_attach_quaternius_mech_fusion(boss)
 	_build_haodongshen_armor(boss)
 	_register_unit(boss)
 	_haodongshen_ref = weakref(boss)
@@ -1114,3 +1115,64 @@ func _map_ring(at: Vector3, radius: float, tint: Color) -> void:
 	mesh.outer_radius = radius
 	var ring := _boss_part(_map_root, "战区能量环", mesh, at, tint, 4.0)
 	ring.rotation.x = deg_to_rad(90.0)
+
+func _attach_quaternius_mech_fusion(boss: Node3D) -> void:
+	# Use the real CC0 Quaternius Animated Mech Pack as the visual base.
+	# The custom armor and weapons are layered on top as the unique fusion shell.
+	var base_path := "res://assets/models/quaternius-library/mech_pack/George.glb"
+	if not ResourceLoader.exists(base_path):
+		return
+	_hide_base_unit_meshes(boss)
+	_load_mech_model(boss, "George.glb", "皓动神_主机甲_George", Vector3.ZERO, 0.82, Vector3.ZERO)
+	# The other three rigs become fused shoulder guardians and a dorsal weapons core.
+	_load_mech_model(boss, "Leela.glb", "融合机甲_左肩_Leela", Vector3(-1.55, 2.35, -0.55), 0.24, Vector3(0.0, deg_to_rad(90.0), 0.0))
+	_load_mech_model(boss, "Mike.glb", "融合机甲_右肩_Mike", Vector3(1.55, 2.35, -0.55), 0.24, Vector3(0.0, deg_to_rad(-90.0), 0.0))
+	_load_mech_model(boss, "Stan.glb", "融合机甲_背部核心_Stan", Vector3(0.0, 3.0, -1.55), 0.28, Vector3(0.0, PI, 0.0))
+
+func _hide_base_unit_meshes(node: Node) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).visible = false
+		else:
+			_hide_base_unit_meshes(child)
+
+func _load_mech_model(parent: Node3D, file_name: String, node_name: String, at: Vector3, scale_value: float, rotation_value: Vector3) -> Node3D:
+	var path := "res://assets/models/quaternius-library/mech_pack/" + file_name
+	if not ResourceLoader.exists(path):
+		return null
+	var packed := load(path) as PackedScene
+	if packed == null:
+		push_warning("HAODONGSHEN: model import missing: " + path)
+		return null
+	var instance := packed.instantiate()
+	if not instance is Node3D:
+		instance.queue_free()
+		return null
+	var model := instance as Node3D
+	model.name = node_name
+	parent.add_child(model)
+	model.position = at
+	model.rotation = rotation_value
+	model.scale = Vector3.ONE * scale_value
+	var player := _find_animation_player(model)
+	if player != null:
+		var clips := player.get_animation_list()
+		var selected := ""
+		for clip in clips:
+			if "idle" in String(clip).to_lower():
+				selected = String(clip)
+				break
+		if selected == "" and not clips.is_empty():
+			selected = String(clips[0])
+		if selected != "":
+			player.play(selected)
+	return model
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
