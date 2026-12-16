@@ -115,6 +115,14 @@ jobs:
           PY
           grep -q 'config/version="0.7.0"' "$PROJECT_DIR/project.godot"
           grep -Fq 'CombatShowcase="*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
+          python3 - "$PROJECT_DIR/scripts/main.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          source = source.replace("    _spawn_quaternius_battlefield_assets()\n", "    # Draco-compressed showcase props are excluded; use the Kenney arena assets and procedural arenas.\n")
+          path.write_text(source, encoding="utf-8")
+          PY
 
       - name: Fetch CC0 Kenney Space Kit models
         shell: bash
@@ -131,7 +139,16 @@ jobs:
           test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
           echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
           python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
-          echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
+          echo "Quaternius source models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
+          python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
+          # Keep the four uncompressed Animated Mech Pack models in the Godot project.
+          # The broader showcase library uses KHR_draco_mesh_compression, which Godot's
+          # stock glTF importer does not support without an extra extension plugin.
+          find "$PROJECT_DIR/assets/models/quaternius-library" -mindepth 1 -maxdepth 1 ! -name 'mech_pack' ! -name 'README_SOURCE.md' -exec rm -rf {} +
+          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/George.glb"
+          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Leela.glb"
+          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Mike.glb"
+          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Stan.glb"
           du -sh "$PROJECT_DIR/assets/models"
 
       - name: Package source snapshot for gameplay fixes
@@ -209,12 +226,12 @@ jobs:
           GODOT="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           mkdir -p "$PROJECT_DIR/build"
           "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-import.log"; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: glTF:|Error importing' "$RUNNER_TEMP/godot-import.log"; then
             echo "Godot script parser/import error detected."
             exit 1
           fi
           "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120 2>&1 | tee "$RUNNER_TEMP/godot-runtime.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-runtime.log"; then
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|Failed loading resource' "$RUNNER_TEMP/godot-runtime.log"; then
             echo "Godot runtime script error detected."
             exit 1
           fi
