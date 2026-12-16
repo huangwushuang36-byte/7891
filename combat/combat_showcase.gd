@@ -11,6 +11,13 @@ var _campaign_panel: PanelContainer
 var _campaign_status: Label
 var _sounds: Dictionary = {}
 var _last_sfx_ms := 0
+var _campaign_active: bool = false
+var _campaign_targets_remaining: int = 0
+var _hero_ref: WeakRef
+var _map_root: Node3D
+var _map_index: int = 0
+var _primary_panel: PanelContainer
+const BATTLEFIELD_NAMES := ["量子裂谷", "恒星熔炉", "三体黑域", "冰封月海", "星环母舰"]
 
 func _ready() -> void:
 	_rng.randomize()
