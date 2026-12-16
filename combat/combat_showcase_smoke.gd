@@ -16,6 +16,26 @@ func _run() -> void:
 		return
 	fx.call("play_dimensional_sheet")
 	fx.call("play_proton_strike", Vector3.ZERO)
+	var dummy := Node3D.new()
+	dummy.name = "RagdollSmokeDummy"
+	root.add_child(dummy)
+	var skeleton := Skeleton3D.new()
+	dummy.add_child(skeleton)
+	var bone_names := ["Pelvis", "Spine", "Head", "LeftArm", "RightLeg"]
+	for i in range(bone_names.size()):
+		var idx := skeleton.add_bone(bone_names[i])
+		if i == 1 or i == 2 or i == 3:
+			skeleton.set_bone_parent(idx, maxi(0, i - 1))
+		elif i == 4:
+			skeleton.set_bone_parent(idx, 0)
+		var rest := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.32 * float(i), 0.0))
+		skeleton.set_bone_rest(idx, rest)
+	fx.call("_ragdoll", dummy)
+	await physics_frame
+	if skeleton.get_node_or_null("STARFRONT_Ragdoll") == null:
+		push_error("COMBAT SHOWCASE FAIL: runtime physical ragdoll did not initialize")
+		quit(1)
+		return
 	await create_timer(0.2).timeout
-	print("COMBAT SHOWCASE PASS: dimensional sheet, proton beam, procedural SFX and runtime FX initialized")
+	print("COMBAT SHOWCASE PASS: dimensional sheet, proton beam, procedural SFX, physical ragdoll and runtime FX initialized")
 	quit(0)
