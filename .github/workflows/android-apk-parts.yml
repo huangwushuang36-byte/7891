@@ -144,6 +144,24 @@ jobs:
           patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v081_core.patch"
           grep -q 'config/version="0.8.1"' "$PROJECT_DIR/project.godot"
           grep -Fq 'package/unique_name="com.starfront.sandbox.v081"' "$PROJECT_DIR/export_presets.cfg"
+          # Godot 4.8 does not infer concrete types from BattleUnit references held in Array.
+          sed -i \
+            -e 's/var distance := enemy.global_position.distance_to(at)/var distance: float = enemy.global_position.distance_to(at)/' \
+            -e 's/var falloff := 1.0 - 0.35 \* (distance \/ maxf(radius, 0.1))/var falloff: float = 1.0 - 0.35 * (distance \/ maxf(radius, 0.1))/' \
+            -e 's/var relative := enemy.global_position + Vector3.UP \* 0.8 - start/var relative: Vector3 = enemy.global_position + Vector3.UP * 0.8 - start/' \
+            -e 's/var projection := relative.dot(direction)/var projection: float = relative.dot(direction)/' \
+            -e 's/var nearest := start + direction \* projection/var nearest: Vector3 = start + direction * projection/' \
+            -e 's/var rel := candidate.global_position - start/var rel: Vector3 = candidate.global_position - start/' \
+            -e 's/var projection := rel.dot(direction)/var projection: float = rel.dot(direction)/' \
+            -e 's/var closest := start + direction \* projection/var closest: Vector3 = start + direction * projection/' \
+            -e 's/var offset := enemy.global_position - source.global_position/var offset: Vector3 = enemy.global_position - source.global_position/' \
+            -e 's/var distance := offset.length()/var distance: float = offset.length()/' \
+            -e 's/var rel_boss := enemy.global_position - source.global_position/var rel_boss: Vector3 = enemy.global_position - source.global_position/' \
+            -e 's/var projection_boss := rel_boss.dot(forward_boss)/var projection_boss: float = rel_boss.dot(forward_boss)/' \
+            -e 's/var nearest_boss := source.global_position + forward_boss \* projection_boss/var nearest_boss: Vector3 = source.global_position + forward_boss * projection_boss/' \
+            "$PROJECT_DIR/scripts/main.gd"
+          grep -Fq 'var relative: Vector3' "$PROJECT_DIR/scripts/main.gd"
+          grep -Fq 'var rel_boss: Vector3' "$PROJECT_DIR/scripts/main.gd"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
       - name: Fetch CC0 models, distinct unit weapons and large-theater scenery
         shell: bash
