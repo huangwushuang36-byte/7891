@@ -114,12 +114,37 @@ func _register_projectile(node: Node3D) -> void:
 	var radius := clampf(0.16 + power * 0.003, 0.18, 0.85)
 
 	var core := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	core.mesh = sphere
-	core.material_override = _material(color, 5.0)
+	var label := (String(node.name) + " " + _script_path(node)).to_lower()
+	if "missile" in label or "rocket" in label or power >= 220.0:
+		var torpedo := CapsuleMesh.new()
+		torpedo.radius = radius * 0.48
+		torpedo.height = radius * 4.8
+		core.mesh = torpedo
+		core.rotation_degrees.x = 90.0
+	elif "beam" in label or "laser" in label or power >= 100.0:
+		var bolt := CylinderMesh.new()
+		bolt.top_radius = radius * 0.18
+		bolt.bottom_radius = radius * 0.58
+		bolt.height = radius * 4.0
+		core.mesh = bolt
+		core.rotation_degrees.x = 90.0
+	else:
+		var sphere := SphereMesh.new()
+		sphere.radius = radius
+		sphere.height = radius * 2.0
+		core.mesh = sphere
+	core.material_override = _material(color, 5.5)
 	node.add_child(core)
+	if power >= 100.0:
+		for fin_index in range(4):
+			var fin := MeshInstance3D.new()
+			var fin_mesh := BoxMesh.new()
+			fin_mesh.size = Vector3(radius * 1.5, 0.055, radius * 0.46)
+			fin.mesh = fin_mesh
+			fin.material_override = _material(color, 3.0, 0.86)
+			fin.position = Vector3(0.0, radius * 0.22, -radius * 0.75)
+			fin.rotation_degrees.y = float(fin_index) * 90.0
+			node.add_child(fin)
 
 	var halo := MeshInstance3D.new()
 	var torus := TorusMesh.new()
@@ -159,7 +184,7 @@ func _register_projectile(node: Node3D) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_sfx_ms > 90:
 		_last_sfx_ms = now
-		_play_sfx("shot", node.global_position, -13.0)
+		_play_sfx("launch" if power >= 100.0 else "shot", node.global_position, -13.0)
 
 func _register_unit(node: Node3D) -> void:
 	var id := node.get_instance_id()
