@@ -896,6 +896,8 @@ func _haodong_arrival(hero: CharacterBody3D, landing: Vector3) -> void:
 func _haodong_landed(hero: CharacterBody3D, landing: Vector3) -> void:
 	if not is_instance_valid(hero):
 		return
+	if hero.has_method("finish_deployment"):
+		hero.call("finish_deployment")
 	_play_sfx("haodong_land", landing, -1.0)
 	_spawn_particles(landing, Color(0.28, 0.9, 1.0), 230, 1.25, 19.0)
 	_spawn_particles(landing + Vector3(0.0, 2.5, 0.0), Color(1.0, 0.72, 0.25), 110, 0.9, 12.0)
