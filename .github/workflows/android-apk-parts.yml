@@ -136,48 +136,46 @@ jobs:
           path.write_text(source, encoding="utf-8")
           PY
 
-      - name: Fetch CC0 Kenney Space Kit models
+      - name: Apply v0.8.1 unique roster, skills and large theater patch
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/quaternius-library"
+          base64 --decode patches/v081_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v081_core.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v081_core.patch"
+          grep -q 'config/version="0.8.1"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'package/unique_name="com.starfront.sandbox.v081"' "$PROJECT_DIR/export_presets.cfg"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+      - name: Fetch CC0 models, distinct unit weapons and large-theater scenery
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/shooter-library" "$PROJECT_DIR/assets/models/quaternius-runtime"
           cp tools/fetch_open_assets.sh "$PROJECT_DIR/tools/fetch_open_assets.sh"
           cp THIRD_PARTY_NOTICES.md "$PROJECT_DIR/THIRD_PARTY_NOTICES.md"
           cp assets/models/kenney-spacekit/README_SOURCE.md "$PROJECT_DIR/assets/models/kenney-spacekit/README_SOURCE.md"
-          cp assets/models/quaternius-library/README_SOURCE.md "$PROJECT_DIR/assets/models/quaternius-library/README_SOURCE.md"
           bash "$PROJECT_DIR/tools/fetch_open_assets.sh"
-          test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
-          test "$(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)" -ge 1500
-          test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
-          echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
           python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
-          echo "Quaternius source models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
-          # Keep the four uncompressed Animated Mech Pack models in the Godot project.
-          # The broader showcase library uses KHR_draco_mesh_compression, which Godot's
-          # stock glTF importer does not support without an extra extension plugin.
-          find "$PROJECT_DIR/assets/models/quaternius-library" -mindepth 1 -maxdepth 1 ! -name 'mech_pack' ! -name 'README_SOURCE.md' -exec rm -rf {} +
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/George.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Leela.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Mike.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Stan.glb"
+          echo "Imported-art source bundle: $(find "$PROJECT_DIR/assets/models" -type f -iname '*.glb' | wc -l) GLBs"
           du -sh "$PROJECT_DIR/assets/models"
 
       - name: Package source snapshot for gameplay fixes
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.7.1-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.8.1-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
-            --exclude='./assets/models/kenney-spacekit/*.glb' \
-            --exclude='./assets/models/quaternius-library/*.glb' \
+            --exclude='./assets/models/kenney-spacekit' \
+            --exclude='./assets/models/shooter-library' \
+            --exclude='./assets/models/quaternius-runtime' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.7.1-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.8.1-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.7.1-source-snapshot
+          name: STARFRONT-v0.8.1-source-snapshot
           path: ${{ runner.temp }}/starfront-v0.7.1-source.tar.xz
           if-no-files-found: error
 
@@ -258,7 +256,7 @@ jobs:
             exit 1
           fi
           grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.7.1-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.8.1-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
@@ -268,6 +266,6 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.7.1-Android-debug-APK
+          name: STARFRONT-v0.8.1-Android-debug-APK
           path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.7.1-debug.apk
           if-no-files-found: error
