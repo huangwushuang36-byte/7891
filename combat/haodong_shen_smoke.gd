@@ -64,5 +64,42 @@ func _run() -> void:
 		push_error("HAODONG SHEN FAIL: ultimate beam did not damage the base BattleUnit")
 		quit(1)
 		return
-	print("HAODONG SHEN PASS: 5 battlefields, campaign, modular ultimate mech, animated deployment, exclusive SFX and real BattleUnit damage")
+
+	var battle_manager := root.get_tree().get_first_node_in_group("battle_manager")
+	if battle_manager == null:
+		push_error("HAODONG SHEN FAIL: main battle manager missing")
+		quit(1)
+		return
+	var friendly := enemy_script.new()
+	friendly.call("setup", "TITAN", 0)
+	battle_manager.add_child(friendly)
+	friendly.global_position = Vector3(-5.0, 0.0, 18.0)
+	friendly.add_to_group("battle_units")
+	var battle_units: Array = battle_manager.get("units")
+	battle_units.append(friendly)
+	director.call("_register_unit", friendly)
+	director.call("_launch_campaign_chapter", "第03章 · 泰坦反击", 2)
+	await process_frame
+	var campaign_enemies: Array = []
+	for unit in battle_units:
+		if is_instance_valid(unit) and unit is Node and unit.has_meta("sf_campaign_enemy"):
+			campaign_enemies.append(unit)
+	if campaign_enemies.size() != 2:
+		push_error("HAODONG SHEN FAIL: campaign reinforcements were not registered in the battle array")
+		quit(1)
+		return
+	battle_manager.call("_start_battle")
+	await physics_frame
+	for unit in campaign_enemies:
+		if not is_instance_valid(unit) or not bool(unit.get("battle_active")) or int(unit.get("team")) != 1:
+			push_error("HAODONG SHEN FAIL: campaign enemy did not activate as the red team")
+			quit(1)
+			return
+		unit.call("receive_damage", 1000000.0)
+	director.call("_update_units")
+	if int(director.get("_campaign_targets_remaining")) != 0:
+		push_error("HAODONG SHEN FAIL: campaign objective did not count enemy eliminations")
+		quit(1)
+		return
+	print("HAODONG SHEN PASS: 5 battlefields, active campaign reinforcements/objectives, modular ultimate mech, animated arrival, exclusive SFX and real damage")
 	quit(0)
