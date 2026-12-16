@@ -3,7 +3,10 @@ name: STARFRONT Android APK Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches:
+      - main
+      - master
+      - 'v0.7.0-*'
 
 permissions:
   contents: read
@@ -35,8 +38,6 @@ jobs:
           patch --batch --forward --fuzz=3 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v10_core.patch"
           grep -q 'window/handheld/orientation=0' "$PROJECT_DIR/project.godot"
           grep -q 'root.mouse_filter = Control.MOUSE_FILTER_IGNORE' "$PROJECT_DIR/scripts/main.gd"
-          # Android export requires ETC2/ASTC texture import enabled in the rendering settings.
-          # Android export requires ETC2/ASTC texture import.
           if ! grep -q '^textures/vram_compression/import_etc2_astc=' "$PROJECT_DIR/project.godot"; then
             if grep -q '^\[rendering\]$' "$PROJECT_DIR/project.godot"; then
               sed -i '/^\[rendering\]$/a textures/vram_compression/import_etc2_astc=true' "$PROJECT_DIR/project.godot"
@@ -44,7 +45,6 @@ jobs:
               printf '\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' >> "$PROJECT_DIR/project.godot"
             fi
           fi
-          # Godot 4.8 requires explicit numeric types when values originate in Variant arrays.
           sed -i \
             -e 's/var distance := u.global_position.distance_to(at)/var distance: float = u.global_position.distance_to(at)/' \
             -e 's/var falloff := 1.0 - (distance \/ radius) \* 0.62/var falloff: float = 1.0 - (distance \/ radius) * 0.62/' \
@@ -88,22 +88,40 @@ jobs:
           grep -q 'var pan: Vector2' "$PROJECT_DIR/scripts/main.gd"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
 
-      - name: Install cinematic combat presentation layer
+      - name: Install combat FX, ultimate mech and campaign systems
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$PROJECT_DIR/scripts" "$PROJECT_DIR/tests"
           cp combat/combat_showcase.gd "$PROJECT_DIR/scripts/combat_showcase.gd"
+          cp combat/haodong_shen_unit.gd "$PROJECT_DIR/scripts/haodong_shen_unit.gd"
           cp combat/combat_showcase_smoke.gd "$PROJECT_DIR/tests/combat_showcase_smoke.gd"
+          cp combat/haodong_shen_smoke.gd "$PROJECT_DIR/tests/haodong_shen_smoke.gd"
           python3 - "$PROJECT_DIR/project.godot" <<'PY'
           from pathlib import Path
-          import re, sys
+          import re
+          import sys
+
           path = Path(sys.argv[1])
           source = path.read_text(encoding="utf-8")
-          source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.6.0"', source)
+          source = re.sub(r'(?m)^config/version="0\.5\.[01]"$', 'config/version="0.7.0"', source)
           entry = 'CombatShowcase="*res://scripts/combat_showcase.gd"'
           if entry not in source:
-              match = re.search(r'(?m)^\\[autoload\\]\\s*        shell: bash
+              match = re.search(r'(?m)^\[autoload\]\s*$', source)
+              if match:
+                  insert_at = match.end()
+                  source = source[:insert_at] + "\n" + entry + source[insert_at:]
+              else:
+                  source = source.rstrip() + "\n\n[autoload]\n" + entry + "\n"
+          path.write_text(source, encoding="utf-8")
+          PY
+          grep -q 'config/version="0.7.0"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'CombatShowcase="*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
+          grep -q 'func deploy_haodong_shen' "$PROJECT_DIR/scripts/combat_showcase.gd"
+          grep -q 'HAODONG_SHEN_Model' "$PROJECT_DIR/scripts/haodong_shen_unit.gd"
+
+      - name: Fetch CC0 space models and verify asset inventory
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/quaternius-library"
@@ -115,28 +133,25 @@ jobs:
           test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
           test "$(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)" -ge 1500
           test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
-          echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
           python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
-          echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
-          du -sh "$PROJECT_DIR/assets/models"
+          echo "CC0 model assets verified."
 
-      - name: Package source snapshot for gameplay fixes
+      - name: Package source snapshot
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz" \
-            --exclude='./.godot' \
-            --exclude='./build' \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.7.0-source.tar.xz" \
+            --exclude='./.godot' --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit/*.glb' \
             --exclude='./assets/models/quaternius-library/*.glb' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.7.0-source.tar.xz"
 
-      - name: Upload source snapshot for gameplay fixes
+      - name: Upload source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.6.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.6.0-source.tar.xz
+          name: STARFRONT-v0.7.0-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.7.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -153,6 +168,7 @@ jobs:
       - name: Install Android build packages
         shell: bash
         run: |
+          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-36" \
@@ -188,7 +204,7 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF2
 
-      - name: Import, runtime smoke-check and export Android APK
+      - name: Parse, run smoke tests and export APK
         shell: bash
         run: |
           set -euo pipefail
@@ -196,168 +212,42 @@ jobs:
           mkdir -p "$PROJECT_DIR/build"
           "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-import.log"; then
-            echo "Godot script parser/import error detected."
+            echo "Godot import/parser error detected."
             exit 1
           fi
           "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120 2>&1 | tee "$RUNNER_TEMP/godot-runtime.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-runtime.log"; then
-            echo "Godot runtime script error detected."
+            echo "Godot runtime error detected."
             exit 1
           fi
-          "$GODOT" --headless --path "$PROJECT_DIR" --script res://tests/combat_showcase_smoke.gd 2>&1 | tee "$RUNNER_TEMP/godot-combat-showcase.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|COMBAT SHOWCASE FAIL:' "$RUNNER_TEMP/godot-combat-showcase.log"; then
+          "$GODOT" --headless --path "$PROJECT_DIR" --script res://tests/combat_showcase_smoke.gd 2>&1 | tee "$RUNNER_TEMP/combat-showcase.log"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|COMBAT SHOWCASE FAIL:' "$RUNNER_TEMP/combat-showcase.log"; then
             echo "Combat presentation smoke test failed."
             exit 1
           fi
-          grep -q 'COMBAT SHOWCASE PASS:' "$RUNNER_TEMP/godot-combat-showcase.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --script res://tests/runtime_smoke.gd 2>&1 | tee "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|RUNTIME FAIL:' "$RUNNER_TEMP/godot-gameplay-smoke.log"; then
-            echo "Godot gameplay smoke test failed."
+          grep -q 'COMBAT SHOWCASE PASS:' "$RUNNER_TEMP/combat-showcase.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --script res://tests/haodong_shen_smoke.gd 2>&1 | tee "$RUNNER_TEMP/haodong-shen.log"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|HAODONG SHEN FAIL:' "$RUNNER_TEMP/haodong-shen.log"; then
+            echo "Haodong Shen smoke test failed."
             exit 1
           fi
-          grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          grep -q 'HAODONG SHEN PASS:' "$RUNNER_TEMP/haodong-shen.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --script res://tests/runtime_smoke.gd 2>&1 | tee "$RUNNER_TEMP/gameplay-smoke.log"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|RUNTIME FAIL:' "$RUNNER_TEMP/gameplay-smoke.log"; then
+            echo "Gameplay smoke test failed."
+            exit 1
+          fi
+          grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/gameplay-smoke.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.7.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.7.0-debug.apk"
 
-      - name: Upload installable APK
+      - name: Upload installable Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.6.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.6.0-debug.apk
-          if-no-files-found: error
-, source)
-              if match:
-                  insert_at = match.end()
-                  source = source[:insert_at] + "\\n" + entry + source[insert_at:]
-              else:
-                  source = source.rstrip() + "\\n\\n[autoload]\\n" + entry + "\\n"
-          path.write_text(source, encoding="utf-8")
-          PY
-          grep -q 'config/version="0.6.0"' "$PROJECT_DIR/project.godot"
-          grep -Fq 'CombatShowcase="*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
-
-      - name: Fetch CC0 Kenney Space Kit models
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/quaternius-library"
-          cp tools/fetch_open_assets.sh "$PROJECT_DIR/tools/fetch_open_assets.sh"
-          cp THIRD_PARTY_NOTICES.md "$PROJECT_DIR/THIRD_PARTY_NOTICES.md"
-          cp assets/models/kenney-spacekit/README_SOURCE.md "$PROJECT_DIR/assets/models/kenney-spacekit/README_SOURCE.md"
-          cp assets/models/quaternius-library/README_SOURCE.md "$PROJECT_DIR/assets/models/quaternius-library/README_SOURCE.md"
-          bash "$PROJECT_DIR/tools/fetch_open_assets.sh"
-          test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
-          test "$(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)" -ge 1500
-          test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
-          echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
-          python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
-          echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
-          du -sh "$PROJECT_DIR/assets/models"
-
-      - name: Package source snapshot for gameplay fixes
-        shell: bash
-        run: |
-          set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz" \
-            --exclude='./.godot' \
-            --exclude='./build' \
-            --exclude='./assets/models/kenney-spacekit/*.glb' \
-            --exclude='./assets/models/quaternius-library/*.glb' \
-            -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz"
-
-      - name: Upload source snapshot for gameplay fixes
-        uses: actions/upload-artifact@v4
-        with:
-          name: STARFRONT-v0.6.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.6.0-source.tar.xz
-          if-no-files-found: error
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android build packages
-        shell: bash
-        run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.1.0" \
-            "cmdline-tools;latest" \
-            "ndk;29.0.14206865" \
-            "cmake;3.22.1"
-
-      - name: Download Godot 4.8 and matching Android export templates
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/templates"
-          curl -fL "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
-          curl -fL "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
-          chmod +x "$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
-          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
-          mkdir -p "$TEMPLATE_DIR"
-          find "$RUNNER_TEMP/templates" -type f \( -name 'android_debug.apk' -o -name 'android_release.apk' -o -name 'android_source.zip' \) -exec cp {} "$TEMPLATE_DIR/" \;
-          test -s "$TEMPLATE_DIR/android_debug.apk"
-          test -s "$TEMPLATE_DIR/android_release.apk"
-
-      - name: Configure Godot Android SDK paths
-        shell: bash
-        run: |
-          mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF2
-          [gd_resource type="EditorSettings" format=3]
-          [resource]
-          export/android/android_sdk_path = "$ANDROID_HOME"
-          export/android/java_sdk_path = "$JAVA_HOME"
-          EOF2
-
-      - name: Import, runtime smoke-check and export Android APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          GODOT="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
-          mkdir -p "$PROJECT_DIR/build"
-          "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-import.log"; then
-            echo "Godot script parser/import error detected."
-            exit 1
-          fi
-          "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120 2>&1 | tee "$RUNNER_TEMP/godot-runtime.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-runtime.log"; then
-            echo "Godot runtime script error detected."
-            exit 1
-          fi
-          "$GODOT" --headless --path "$PROJECT_DIR" --script res://tests/runtime_smoke.gd 2>&1 | tee "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|RUNTIME FAIL:' "$RUNNER_TEMP/godot-gameplay-smoke.log"; then
-            echo "Godot gameplay smoke test failed."
-            exit 1
-          fi
-          grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
-          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
-            echo "Godot export script error detected."
-            exit 1
-          fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk"
-
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: STARFRONT-v0.6.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.6.0-debug.apk
+          name: STARFRONT-v0.7.0-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.7.0-debug.apk
           if-no-files-found: error
