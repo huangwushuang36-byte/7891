@@ -100,7 +100,7 @@ jobs:
           import re, sys
           path = Path(sys.argv[1])
           source = path.read_text(encoding="utf-8")
-          source = re.sub(r'config/version="0\\.5\\.[01]"', 'config/version="0.6.0"', source)
+          source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.6.0"', source)
           entry = 'CombatShowcase="*res://scripts/combat_showcase.gd"'
           if entry not in source:
               match = re.search(r'(?m)^\\[autoload\\]\\s*        shell: bash
@@ -238,7 +238,7 @@ jobs:
           path.write_text(source, encoding="utf-8")
           PY
           grep -q 'config/version="0.6.0"' "$PROJECT_DIR/project.godot"
-          grep -q 'CombatShowcase="\\*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'CombatShowcase="*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
 
       - name: Fetch CC0 Kenney Space Kit models
         shell: bash
