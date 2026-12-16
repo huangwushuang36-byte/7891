@@ -62,6 +62,18 @@ jobs:
             -e 's/var distance := to_target.length()/var distance: float = to_target.length()/' \
             "$PROJECT_DIR/scripts/unit.gd"
 
+      - name: Apply v0.5.0 sandbox, placement and physics fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$RUNNER_TEMP/project/starfront_work"
+          base64 --decode patches/v11_core.patch.gz.b64 | gzip -d > "$RUNNER_TEMP/v11_core.patch"
+          patch --batch --forward --fuzz=3 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v11_core.patch"
+          grep -q 'config/version="0.5.0"' "$PROJECT_DIR/project.godot"
+          grep -q 'func _start_campaign_mission()' "$PROJECT_DIR/scripts/main.gd"
+          grep -q 'func _apply_vertical_motion' "$PROJECT_DIR/scripts/unit.gd"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+
       - name: Fetch CC0 Kenney Space Kit models
         shell: bash
         run: |
@@ -83,19 +95,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.4.0-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.5.0-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit/*.glb' \
             --exclude='./assets/models/quaternius-library/*.glb' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.4.0-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.5.0-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.4.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.4.0-source.tar.xz
+          name: STARFRONT-v0.5.0-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.5.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -147,7 +159,7 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF2
 
-      - name: Import and export Android APK
+      - name: Import, runtime smoke-check and export Android APK
         shell: bash
         run: |
           set -euo pipefail
@@ -155,12 +167,12 @@ jobs:
           mkdir -p "$PROJECT_DIR/build"
           "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit
           "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.4.0-debug.apk"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.5.0-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.5.0-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.4.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.4.0-debug.apk
+          name: STARFRONT-v0.5.0-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.5.0-debug.apk
           if-no-files-found: error
