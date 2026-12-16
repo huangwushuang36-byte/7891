@@ -101,6 +101,7 @@ jobs:
           test "$(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)" -ge 1500
           test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
           echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
+          python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
           echo "Quaternius models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
           du -sh "$PROJECT_DIR/assets/models"
 
@@ -188,6 +189,12 @@ jobs:
             echo "Godot runtime script error detected."
             exit 1
           fi
+          "$GODOT" --headless --path "$PROJECT_DIR" --script res://tests/runtime_smoke.gd 2>&1 | tee "$RUNNER_TEMP/godot-gameplay-smoke.log"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script|RUNTIME FAIL:' "$RUNNER_TEMP/godot-gameplay-smoke.log"; then
+            echo "Godot gameplay smoke test failed."
+            exit 1
+          fi
+          grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
           "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.5.1-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
