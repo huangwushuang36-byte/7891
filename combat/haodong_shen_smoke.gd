@@ -5,6 +5,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	if main_scene == null:
+		push_error("HAODONG SHEN FAIL: main game scene could not be loaded")
+		quit(1)
+		return
+	var game := main_scene.instantiate()
+	root.add_child(game)
+	await process_frame
 	var director := root.get_node_or_null("CombatShowcase")
 	if director == null:
 		push_error("HAODONG SHEN FAIL: combat director missing")
