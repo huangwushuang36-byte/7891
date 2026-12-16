@@ -168,7 +168,6 @@ jobs:
       - name: Install Android build packages
         shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-36" \
