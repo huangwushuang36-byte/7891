@@ -103,7 +103,7 @@ jobs:
           source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.7.0"', source)
           entry = 'CombatShowcase="*res://scripts/combat_showcase.gd"'
           if entry not in source:
-              match = re.search(r'(?m)^\[autoload\][ \t]*, source)
+              match = re.search(r'(?m)^\[autoload\][ \t]*$', source)
               if match:
                   insert_at = match.end()
                   source = source[:insert_at] + "\n" + entry + source[insert_at:]
