@@ -802,6 +802,7 @@ func set_battlefield(index: int) -> void:
 		var angle := TAU * float(i) / 5.0
 		light.global_position = center + Vector3(cos(angle) * 34.0, 9.0, sin(angle) * 34.0)
 
+	_build_battlefield_landmark(center, primary, glow, dark)
 	var subtitle := "地形环带已重构 · 中央布阵区保持开放"
 	_announce_banner("战场切换 · " + BATTLEFIELD_NAMES[_map_index], subtitle, glow)
 
@@ -952,3 +953,154 @@ func _make_haodong_sound(duration: float) -> AudioStreamWAV:
 	wave.stereo = false
 	wave.data = data
 	return wave
+
+func _build_battlefield_landmark(center: Vector3, primary: Color, glow: Color, dark: Color) -> void:
+	match _map_index:
+		0:
+			# Quantum Rift: twin vertical phase gates and a segmented bridge spine.
+			for side in [-1.0, 1.0]:
+				var gate := MeshInstance3D.new()
+				var gate_mesh := TorusMesh.new()
+				gate_mesh.inner_radius = 9.0
+				gate_mesh.outer_radius = 9.7
+				gate.mesh = gate_mesh
+				gate.material_override = _material(glow, 4.2)
+				_map_root.add_child(gate)
+				gate.global_position = center + Vector3(side * 42.0, 12.0, -52.0)
+				gate.rotation_degrees = Vector3(90.0, 0.0, side * 12.0)
+				var pylon := MeshInstance3D.new()
+				var pylon_mesh := BoxMesh.new()
+				pylon_mesh.size = Vector3(1.3, 24.0, 1.5)
+				pylon.mesh = pylon_mesh
+				pylon.material_override = _material(primary, 1.1)
+				_map_root.add_child(pylon)
+				pylon.global_position = center + Vector3(side * 42.0, 12.0, -52.0)
+			for i in range(9):
+				var shard := MeshInstance3D.new()
+				var shard_mesh := BoxMesh.new()
+				shard_mesh.size = Vector3(3.0, 0.35, 1.15)
+				shard.mesh = shard_mesh
+				shard.material_override = _material(glow, 2.4)
+				_map_root.add_child(shard)
+				shard.global_position = center + Vector3(0.0, 1.0 + float(i % 3) * 0.5, -34.0 - float(i) * 2.0)
+				shard.rotation.y = float(i) * 0.16
+		1:
+			# Stellar Forge: furnace stack, molten conduits and exhaust crowns.
+			var furnace := MeshInstance3D.new()
+			var furnace_mesh := CylinderMesh.new()
+			furnace_mesh.top_radius = 3.0
+			furnace_mesh.bottom_radius = 6.5
+			furnace_mesh.height = 24.0
+			furnace.mesh = furnace_mesh
+			furnace.material_override = _material(dark, 0.6)
+			_map_root.add_child(furnace)
+			furnace.global_position = center + Vector3(0.0, 12.0, -55.0)
+			for i in range(4):
+				var conduit := MeshInstance3D.new()
+				var conduit_mesh := CylinderMesh.new()
+				conduit_mesh.top_radius = 0.28
+				conduit_mesh.bottom_radius = 0.42
+				conduit_mesh.height = 19.0
+				conduit.mesh = conduit_mesh
+				conduit.material_override = _material(glow, 3.6)
+				_map_root.add_child(conduit)
+				var angle := TAU * float(i) / 4.0
+				conduit.global_position = center + Vector3(cos(angle) * 7.5, 10.0, -55.0 + sin(angle) * 7.5)
+			var furnace_ring := MeshInstance3D.new()
+			var furnace_ring_mesh := TorusMesh.new()
+			furnace_ring_mesh.inner_radius = 6.0
+			furnace_ring_mesh.outer_radius = 6.7
+			furnace_ring.mesh = furnace_ring_mesh
+			furnace_ring.material_override = _material(Color(1.0, 0.36, 0.08), 5.0)
+			_map_root.add_child(furnace_ring)
+			furnace_ring.global_position = center + Vector3(0.0, 18.0, -55.0)
+		2:
+			# Three-Body Dark Domain: a suspended singularity with tilted orbit rings.
+			var singularity := MeshInstance3D.new()
+			var singularity_mesh := SphereMesh.new()
+			singularity_mesh.radius = 5.1
+			singularity_mesh.height = 10.2
+			singularity.mesh = singularity_mesh
+			singularity.material_override = _material(Color(0.015, 0.005, 0.035), 2.2)
+			_map_root.add_child(singularity)
+			singularity.global_position = center + Vector3(0.0, 17.0, -54.0)
+			for i in range(3):
+				var orbit := MeshInstance3D.new()
+				var orbit_mesh := TorusMesh.new()
+				orbit_mesh.inner_radius = 8.8 + float(i) * 1.7
+				orbit_mesh.outer_radius = orbit_mesh.inner_radius + 0.42
+				orbit.mesh = orbit_mesh
+				orbit.material_override = _material(glow if i != 1 else Color(0.9, 0.36, 1.0), 3.5)
+				_map_root.add_child(orbit)
+				orbit.global_position = singularity.global_position
+				orbit.rotation_degrees = Vector3(25.0 + float(i) * 37.0, float(i) * 48.0, 12.0)
+			for i in range(8):
+				var shard := MeshInstance3D.new()
+				var shard_mesh := CylinderMesh.new()
+				shard_mesh.top_radius = 0.02
+				shard_mesh.bottom_radius = 0.85
+				shard_mesh.height = 4.5
+				shard.mesh = shard_mesh
+				shard.material_override = _material(glow, 2.5)
+				_map_root.add_child(shard)
+				var angle := TAU * float(i) / 8.0
+				shard.global_position = center + Vector3(cos(angle) * 14.0, 14.0 + sin(angle * 2.0) * 3.0, -54.0 + sin(angle) * 14.0)
+				shard.rotation_degrees = Vector3(0.0, rad_to_deg(angle), 18.0)
+		3:
+			# Frozen Moon Sea: a towering crystal and a ring of fractured ice plates.
+			var ice_spire := MeshInstance3D.new()
+			var ice_mesh := CylinderMesh.new()
+			ice_mesh.top_radius = 0.04
+			ice_mesh.bottom_radius = 5.0
+			ice_mesh.height = 31.0
+			ice_spire.mesh = ice_mesh
+			ice_spire.material_override = _material(glow, 3.6)
+			_map_root.add_child(ice_spire)
+			ice_spire.global_position = center + Vector3(0.0, 15.5, -54.0)
+			for i in range(12):
+				var ice_plate := MeshInstance3D.new()
+				var ice_plate_mesh := BoxMesh.new()
+				ice_plate_mesh.size = Vector3(_rng.randf_range(2.5, 5.0), _rng.randf_range(4.0, 9.0), 0.65)
+				ice_plate.mesh = ice_plate_mesh
+				ice_plate.material_override = _material(primary, 1.7)
+				_map_root.add_child(ice_plate)
+				var angle := TAU * float(i) / 12.0
+				ice_plate.global_position = center + Vector3(cos(angle) * 18.0, 2.5 + _rng.randf_range(0.0, 3.0), -54.0 + sin(angle) * 18.0)
+				ice_plate.rotation_degrees = Vector3(_rng.randf_range(-12.0, 12.0), rad_to_deg(angle), _rng.randf_range(-18.0, 18.0))
+		4:
+			# Ring Carrier: a colossal overhead dread-carrier silhouette above the far edge.
+			var hull := MeshInstance3D.new()
+			var hull_mesh := BoxMesh.new()
+			hull_mesh.size = Vector3(34.0, 4.2, 13.0)
+			hull.mesh = hull_mesh
+			hull.material_override = _material(dark, 0.9)
+			_map_root.add_child(hull)
+			hull.global_position = center + Vector3(0.0, 37.0, -58.0)
+			var prow := MeshInstance3D.new()
+			var prow_mesh := CylinderMesh.new()
+			prow_mesh.top_radius = 0.12
+			prow_mesh.bottom_radius = 5.0
+			prow_mesh.height = 15.0
+			prow.mesh = prow_mesh
+			prow.material_override = _material(primary, 1.0)
+			_map_root.add_child(prow)
+			prow.global_position = center + Vector3(0.0, 36.5, -48.0)
+			prow.rotation_degrees.x = 90.0
+			for side in [-1.0, 1.0]:
+				var wing := MeshInstance3D.new()
+				var wing_mesh := BoxMesh.new()
+				wing_mesh.size = Vector3(20.0, 0.8, 5.0)
+				wing.mesh = wing_mesh
+				wing.material_override = _material(primary, 1.2)
+				_map_root.add_child(wing)
+				wing.global_position = center + Vector3(side * 20.0, 35.0, -60.0)
+				wing.rotation_degrees.z = side * -7.0
+				var engine := MeshInstance3D.new()
+				var engine_mesh := CylinderMesh.new()
+				engine_mesh.top_radius = 1.15
+				engine_mesh.bottom_radius = 1.4
+				engine_mesh.height = 2.3
+				engine.mesh = engine_mesh
+				engine.material_override = _material(glow, 4.6)
+				_map_root.add_child(engine)
+				engine.global_position = center + Vector3(side * 13.0, 34.8, -65.0)
