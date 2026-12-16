@@ -74,6 +74,19 @@ jobs:
           grep -q 'func _apply_vertical_motion' "$PROJECT_DIR/scripts/unit.gd"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
 
+      - name: Apply v0.5.1 GDScript parser hotfix
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$RUNNER_TEMP/project/starfront_work"
+          cat patches/v12_chunk_*.b64 | base64 --decode | gzip -d > "$RUNNER_TEMP/v12_parser.patch"
+          patch --batch --forward --fuzz=3 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v12_parser.patch"
+          grep -q 'config/version="0.5.1"' "$PROJECT_DIR/project.godot"
+          grep -q 'var can_afford: bool' "$PROJECT_DIR/scripts/main.gd"
+          grep -q 'var center: Vector2' "$PROJECT_DIR/scripts/main.gd"
+          grep -q 'var pan: Vector2' "$PROJECT_DIR/scripts/main.gd"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+
       - name: Fetch CC0 Kenney Space Kit models
         shell: bash
         run: |
@@ -95,19 +108,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.5.0-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.5.1-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit/*.glb' \
             --exclude='./assets/models/quaternius-library/*.glb' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.5.0-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.5.1-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.5.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.5.0-source.tar.xz
+          name: STARFRONT-v0.5.1-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.5.1-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -165,14 +178,26 @@ jobs:
           set -euo pipefail
           GODOT="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           mkdir -p "$PROJECT_DIR/build"
-          "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit
-          "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.5.0-debug.apk"
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.5.0-debug.apk"
+          "$GODOT" --headless --editor --path "$PROJECT_DIR" --quit 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-import.log"; then
+            echo "Godot script parser/import error detected."
+            exit 1
+          fi
+          "$GODOT" --headless --path "$PROJECT_DIR" --quit-after 120 2>&1 | tee "$RUNNER_TEMP/godot-runtime.log"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-runtime.log"; then
+            echo "Godot runtime script error detected."
+            exit 1
+          fi
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.5.1-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
+            echo "Godot export script error detected."
+            exit 1
+          fi
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.5.1-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.5.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.5.0-debug.apk
+          name: STARFRONT-v0.5.1-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.5.1-debug.apk
           if-no-files-found: error
