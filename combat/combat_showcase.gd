@@ -164,7 +164,8 @@ func _register_unit(node: Node3D) -> void:
 	var id := node.get_instance_id()
 	if _units.has(id) or _units.size() > 190 or not _has_prop(node, "hp"):
 		return
-	_units[id] = {"ref": weakref(node), "hp": _number(node, "hp", 100.0), "dead_fx": false, "flat": false}
+	node.add_to_group("sf_combat_unit")
+	_units[id] = {"ref": weakref(node), "hp": _number(node, "hp", 100.0), "dead_fx": false, "flat": false, "campaign_enemy": node.has_meta("sf_campaign_enemy"), "enemy_counted": false}
 
 func _update_projectiles(delta: float) -> void:
 	for id in _projectiles.keys():
@@ -186,6 +187,7 @@ func _update_units() -> void:
 		var data: Dictionary = _units[id]
 		var node: Object = (data.ref as WeakRef).get_ref()
 		if not is_instance_valid(node) or not node is Node3D:
+			_campaign_enemy_lost(data)
 			_units.erase(id)
 			continue
 		var hp := _number(node, "hp", float(data.hp))
@@ -196,6 +198,7 @@ func _update_units() -> void:
 			data.hp = hp
 		if hp <= 0.0 and old_hp > 0.0 and not bool(data.dead_fx) and not bool(data.flat):
 			data.dead_fx = true
+			_campaign_enemy_lost(data)
 			_ragdoll(node as Node3D)
 
 func _micro_spark(at: Vector3, color: Color) -> void:
@@ -596,6 +599,31 @@ func _add_campaign_button(parent: VBoxContainer, label: String, amount: int) -> 
 	parent.add_child(button)
 
 func _launch_campaign_chapter(label: String, amount: int) -> void:
+	var manager := get_tree().get_first_node_in_group("battle_manager")
+	if manager == null or not _has_prop(manager, "units"):
+		_campaign_status.text = "战场管理器尚未就绪。"
+		_play_sfx("deny", _battle_center(), -6.0)
+		return
+	var manager_units: Array = manager.get("units")
+
+	# Remove the previous mission's remaining reinforcement units before loading a new chapter.
+	for index in range(manager_units.size() - 1, -1, -1):
+		var old_unit: Object = manager_units[index]
+		if is_instance_valid(old_unit) and old_unit is Node and old_unit.has_meta("sf_campaign_enemy"):
+			_units.erase(old_unit.get_instance_id())
+			manager_units.remove_at(index)
+			(old_unit as Node).queue_free()
+
+	var templates: Array[Node3D] = []
+	for candidate in manager_units:
+		if is_instance_valid(candidate) and candidate is Node3D and _has_prop(candidate, "team") and _has_prop(candidate, "archetype") and int(candidate.get("team")) == 0:
+			templates.append(candidate as Node3D)
+	if templates.is_empty():
+		_campaign_active = false
+		_campaign_status.text = "先部署至少一支蓝方机甲部队，再开启战役章节。"
+		_play_sfx("deny", _battle_center(), -6.0)
+		return
+
 	if "外环" in label:
 		set_battlefield(0)
 	elif "泰坦" in label:
@@ -606,45 +634,71 @@ func _launch_campaign_chapter(label: String, amount: int) -> void:
 		set_battlefield(4)
 	elif "皓动神" in label:
 		set_battlefield(3)
-		deploy_haodong_shen()
-	var templates: Array[Node3D] = []
-	for data in _units.values():
-		var obj: Object = (data.ref as WeakRef).get_ref()
-		if is_instance_valid(obj) and obj is Node3D and _has_prop(obj, "team"):
-			templates.append(obj as Node3D)
-	if templates.is_empty():
-		_campaign_status.text = "先部署双方部队，再选择章节。"
-		_play_sfx("deny", _battle_center(), -6.0)
-		return
+
 	var root := get_tree().current_scene
 	if root == null:
+		_campaign_status.text = "无法载入战场场景。"
 		return
+	var unit_script := load("res://scripts/unit.gd") as Script
+	if unit_script == null:
+		_campaign_status.text = "战役单位资源缺失。"
+		return
+
+	var enemy_team := 1
 	var created_enemies := 0
+	var center := _battle_center()
 	for i in range(amount):
 		var source: Node3D = templates[i % templates.size()]
-		var clone: Node = source.duplicate()
-		if not clone is Node3D:
+		var spawned := unit_script.new() as Node3D
+		if spawned == null or not spawned.has_method("setup"):
 			continue
-		root.add_child(clone)
-		var spawned := clone as Node3D
-		spawned.global_position = source.global_position + Vector3(float((i % 5) - 2) * 2.3, 0.0, -16.0 - float(i / 5) * 2.5)
-		spawned.set("team", 1 - int(source.get("team")))
-		if _has_prop(spawned, "hp") and _has_prop(spawned, "max_hp"):
-			spawned.set("hp", spawned.get("max_hp"))
-		if spawned.has_method("stop"):
-			spawned.call("stop")
-		if _has_prop(spawned, "attack_target"):
-			spawned.set("attack_target", null)
-		if _has_prop(spawned, "path"):
-			spawned.set("path", PackedVector3Array())
+		var archetype := String(source.get("archetype"))
+		spawned.call("setup", archetype, enemy_team)
+		root.add_child(spawned)
+		spawned.global_position = center + Vector3(float((i % 6) - 2.5) * 3.6, 0.0, -25.0 - float(i / 6) * 3.4)
+		if _has_prop(spawned, "is_air_unit") and bool(spawned.get("is_air_unit")) and _has_prop(spawned, "hover_height"):
+			spawned.global_position.y = float(spawned.get("hover_height"))
+		spawned.set_meta("sf_campaign_enemy", true)
+		spawned.add_to_group("battle_units")
+		spawned.set("battle_active", bool(manager.get("battle_started")))
+		if _has_prop(spawned, "target"):
+			spawned.set("target", null)
+		if _has_prop(spawned, "attack_clock"):
+			spawned.set("attack_clock", 0.0)
+		if _has_prop(spawned, "retarget_clock"):
+			spawned.set("retarget_clock", 0.0)
+		manager_units.append(spawned)
+		if spawned.has_signal("eliminated") and manager.has_method("_on_unit_eliminated"):
+			spawned.connect("eliminated", Callable(manager, "_on_unit_eliminated"))
+		_register_unit(spawned)
+		created_enemies += 1
+
+	if "皓动神" in label:
+		deploy_haodong_shen()
 	_campaign_targets_remaining = created_enemies
+	_campaign_active = created_enemies > 0
 	if created_enemies <= 0:
-		_campaign_active = false
-		_campaign_status.text = label + "：未能生成敌军，请重新部署部队。"
+		_campaign_status.text = label + "：敌军生成失败，请重新部署后重试。"
 		return
-	_campaign_status.text = label + "：敌军 " + str(created_enemies) + " / 全部歼灭"
+	_campaign_status.text = label + "：敌军 " + str(created_enemies) + " 名 · 全歼目标"
 	_campaign_panel.visible = false
+	if manager.has_method("_refresh_ui"):
+		manager.call("_refresh_ui")
 	_play_sfx("launch", _battle_center(), -5.0)
+
+func _campaign_enemy_lost(data: Dictionary) -> void:
+	if not _campaign_active or not bool(data.get("campaign_enemy", false)) or bool(data.get("enemy_counted", false)):
+		return
+	data["enemy_counted"] = true
+	_campaign_targets_remaining = maxi(0, _campaign_targets_remaining - 1)
+	if is_instance_valid(_campaign_status):
+		_campaign_status.text = "战役目标：敌军剩余 " + str(_campaign_targets_remaining)
+	if _campaign_targets_remaining <= 0:
+		_campaign_active = false
+		if is_instance_valid(_campaign_status):
+			_campaign_status.text = "章节完成 · " + str(Time.get_datetime_string_from_system(false, true))
+		_announce_banner("战役目标完成", "敌方增援已全部歼灭", Color(0.28, 0.95, 0.7))
+		_play_sfx("haodong_land", _battle_center(), -3.0)
 
 func _build_sounds() -> void:
 	_sounds["shot"] = _make_sound(0.16, 760.0, 240.0, 0.34, 0.14)
