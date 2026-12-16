@@ -12,6 +12,7 @@ func _run() -> void:
 		return
 	var game := main_scene.instantiate()
 	root.add_child(game)
+	current_scene = game
 	await process_frame
 	var director := root.get_node_or_null("CombatShowcase")
 	if director == null:
