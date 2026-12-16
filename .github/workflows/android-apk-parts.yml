@@ -100,7 +100,7 @@ jobs:
           import re, sys
           path = Path(sys.argv[1])
           source = path.read_text(encoding="utf-8")
-          source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.6.0"', source)
+          source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.7.0"', source)
           entry = 'CombatShowcase="*res://scripts/combat_showcase.gd"'
           if entry not in source:
               match = re.search(r'(?m)^\\[autoload\\]\\s*        shell: bash
@@ -124,19 +124,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.7.0-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit/*.glb' \
             --exclude='./assets/models/quaternius-library/*.glb' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.7.0-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.6.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.6.0-source.tar.xz
+          name: STARFRONT-v0.7.0-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.7.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -216,18 +216,18 @@ jobs:
             exit 1
           fi
           grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.7.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.7.0-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.6.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.6.0-debug.apk
+          name: STARFRONT-v0.7.0-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.7.0-debug.apk
           if-no-files-found: error
 , source)
               if match:
@@ -237,7 +237,7 @@ jobs:
                   source = source.rstrip() + "\\n\\n[autoload]\\n" + entry + "\\n"
           path.write_text(source, encoding="utf-8")
           PY
-          grep -q 'config/version="0.6.0"' "$PROJECT_DIR/project.godot"
+          grep -q 'config/version="0.7.0"' "$PROJECT_DIR/project.godot"
           grep -Fq 'CombatShowcase="*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
 
       - name: Fetch CC0 Kenney Space Kit models
@@ -262,19 +262,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.7.0-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit/*.glb' \
             --exclude='./assets/models/quaternius-library/*.glb' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.6.0-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.7.0-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.6.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.6.0-source.tar.xz
+          name: STARFRONT-v0.7.0-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.7.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -348,16 +348,16 @@ jobs:
             exit 1
           fi
           grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.7.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.6.0-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.7.0-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.6.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.6.0-debug.apk
+          name: STARFRONT-v0.7.0-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.7.0-debug.apk
           if-no-files-found: error
