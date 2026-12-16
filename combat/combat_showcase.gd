@@ -635,7 +635,9 @@ func _launch_campaign_chapter(label: String, amount: int) -> void:
 	elif "皓动神" in label:
 		set_battlefield(3)
 
-	var root := get_tree().current_scene
+	var root: Node = get_tree().current_scene
+	if root == null:
+		root = manager
 	if root == null:
 		_campaign_status.text = "无法载入战场场景。"
 		return
