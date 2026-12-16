@@ -90,6 +90,15 @@ jobs:
           grep -q 'var pan: Vector2' "$PROJECT_DIR/scripts/main.gd"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
 
+      - name: Apply v0.8.0 real battle systems
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < patches/v08_gameplay.patch
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+          grep -Fq '"HAODONGSHEN"' "$PROJECT_DIR/scripts/unit.gd"
+          grep -Fq 'func _campaign_next_chapter' "$PROJECT_DIR/scripts/main.gd"
+          grep -Fq 'play_weapon_effect' "$PROJECT_DIR/scripts/combat_showcase.gd"
       - name: Install cinematic combat presentation layer
         shell: bash
         run: |
@@ -102,7 +111,7 @@ jobs:
           import re, sys
           path = Path(sys.argv[1])
           source = path.read_text(encoding="utf-8")
-          source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.7.1"', source)
+          source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.8.0"', source)
           entry = 'CombatShowcase="*res://scripts/combat_showcase.gd"'
           if entry not in source:
               match = re.search(r'(?m)^\[autoload\][ \t]*$', source)
@@ -113,16 +122,16 @@ jobs:
                   source = source.rstrip() + "\n\n[autoload]\n" + entry + "\n"
           path.write_text(source, encoding="utf-8")
           PY
-          grep -q 'config/version="0.7.1"' "$PROJECT_DIR/project.godot"
+          grep -q 'config/version="0.8.0"' "$PROJECT_DIR/project.godot"
           python3 - "$PROJECT_DIR/export_presets.cfg" <<'PY'
           from pathlib import Path
           import re, sys
           path = Path(sys.argv[1])
           source = path.read_text(encoding="utf-8")
           source = re.sub(r'package/unique_name="[^"]+"', 'package/unique_name="com.starfront.sandbox.v071"', source)
-          source = re.sub(r'package/name="[^"]+"', 'package/name="STARFRONT v0.7.1"', source)
+          source = re.sub(r'package/name="[^"]+"', 'package/name="STARFRONT v0.8.0"', source)
           source = re.sub(r'version/code=[0-9]+', 'version/code=71', source)
-          source = re.sub(r'version/name="[^"]+"', 'version/name="0.7.1"', source)
+          source = re.sub(r'version/name="[^"]+"', 'version/name="0.8.0"', source)
           path.write_text(source, encoding="utf-8")
           PY
           grep -Fq 'package/unique_name="com.starfront.sandbox.v071"' "$PROJECT_DIR/export_presets.cfg"
@@ -152,33 +161,47 @@ jobs:
           echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
           python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
           echo "Quaternius source models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
-          # Keep the four uncompressed Animated Mech Pack models in the Godot project.
-          # The broader showcase library uses KHR_draco_mesh_compression, which Godot's
-          # stock glTF importer does not support without an extra extension plugin.
-          find "$PROJECT_DIR/assets/models/quaternius-library" -mindepth 1 -maxdepth 1 ! -name 'mech_pack' ! -name 'README_SOURCE.md' -exec rm -rf {} +
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/George.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Leela.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Mike.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Stan.glb"
+          echo "Quaternius source models: $(find \"$PROJECT_DIR/assets/models/quaternius-library\" -type f -iname '*.glb' | wc -l)"
+          mkdir -p "$RUNNER_TEMP/gltf-tools"
+          npm install --prefix "$RUNNER_TEMP/gltf-tools" --no-audit --no-fund \
+            @gltf-transform/core@4.5.1 \
+            @gltf-transform/extensions@4.5.1 \
+            draco3dgltf@1.5.9
+          cp tools/decode_quaternius.mjs "$RUNNER_TEMP/gltf-tools/decode_quaternius.mjs"
+          node "$RUNNER_TEMP/gltf-tools/decode_quaternius.mjs" \
+            "$PROJECT_DIR/assets/models/quaternius-library" \
+            "$PROJECT_DIR/assets/models/quaternius-runtime"
+          cp "$PROJECT_DIR/assets/models/quaternius-library/LICENSES.md" "$PROJECT_DIR/assets/models/quaternius-runtime/LICENSES.md"
+          test "$(find "$PROJECT_DIR/assets/models/quaternius-runtime" -type f -iname '*.glb' | wc -l)" -eq 28
+          for model in \
+            mech_pack/George.glb mech_pack/Leela.glb mech_pack/Mike.glb mech_pack/Stan.glb \
+            modular_men/Spacesuit.glb cyberpunk_pack/Enemy_Large_Gun.glb \
+            spaceships_pack/Executioner.glb tank_pack/Tank4.glb \
+            ultimate_space_pack/GeodesicDome-transformed.glb; do
+            test -s "$PROJECT_DIR/assets/models/quaternius-runtime/$model"
+          done
+          # Package only the decoded model subset used by combat and the seven theaters.
+          rm -rf "$PROJECT_DIR/assets/models/quaternius-library"
           du -sh "$PROJECT_DIR/assets/models"
 
       - name: Package source snapshot for gameplay fixes
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.7.1-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.8.0-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit/*.glb' \
             --exclude='./assets/models/quaternius-library/*.glb' \
+            --exclude='./assets/models/quaternius-runtime/*.glb' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.7.1-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.8.0-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.7.1-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.7.1-source.tar.xz
+          name: STARFRONT-v0.8.0-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.8.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -258,16 +281,16 @@ jobs:
             exit 1
           fi
           grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.7.1-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.8.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.7.1-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.8.0-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.7.1-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.7.1-debug.apk
+          name: STARFRONT-v0.8.0-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.8.0-debug.apk
           if-no-files-found: error
