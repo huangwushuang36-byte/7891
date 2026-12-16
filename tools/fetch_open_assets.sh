@@ -99,13 +99,13 @@ echo "Selected Shooter Asset Library: $LIB_COUNT GLBs."
 MECH_DEST="$ROOT/assets/models/quaternius-runtime/mech_pack"
 if [[ ! -s "$MECH_DEST/George.glb" || ! -s "$MECH_DEST/Leela.glb" || ! -s "$MECH_DEST/Mike.glb" || ! -s "$MECH_DEST/Stan.glb" ]]; then
   git clone --depth 1 --filter=blob:none --sparse https://github.com/trebeljahr/quaternius-showcase.git "$TMP/quaternius"
-  git -C "$TMP/quaternius" sparse-checkout set public/glb/mech_pack LICENSES.md
+  git -C "$TMP/quaternius" sparse-checkout set public/glb/mech_pack
   mkdir -p "$MECH_DEST"
   for model in George Leela Mike Stan; do
     cp "$TMP/quaternius/public/glb/mech_pack/$model.glb" "$MECH_DEST/$model.glb"
     test -s "$MECH_DEST/$model.glb"
   done
-  cp "$TMP/quaternius/LICENSES.md" "$ROOT/assets/models/quaternius-runtime/LICENSES.md"
+  curl -fLsS --retry 3 "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/LICENSES.md" -o "$ROOT/assets/models/quaternius-runtime/LICENSES.md"
 fi
 
 # Third-party record: original library model licenses are CC0 1.0.
