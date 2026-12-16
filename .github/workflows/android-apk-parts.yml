@@ -67,7 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           PROJECT_DIR="$RUNNER_TEMP/project/starfront_work"
-          base64 --decode patches/v11_core.patch.gz.b64 | gzip -d > "$RUNNER_TEMP/v11_core.patch"
+          cat patches/v11_chunk_*.b64 | base64 --decode | gzip -d > "$RUNNER_TEMP/v11_core.patch"
           patch --batch --forward --fuzz=3 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v11_core.patch"
           grep -q 'config/version="0.5.0"' "$PROJECT_DIR/project.godot"
           grep -q 'func _start_campaign_mission()' "$PROJECT_DIR/scripts/main.gd"
