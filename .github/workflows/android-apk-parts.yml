@@ -140,7 +140,6 @@ jobs:
           echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
           python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
           echo "Quaternius source models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
-          python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
           # Keep the four uncompressed Animated Mech Pack models in the Godot project.
           # The broader showcase library uses KHR_draco_mesh_compression, which Godot's
           # stock glTF importer does not support without an extra extension plugin.
