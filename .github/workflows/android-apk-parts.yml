@@ -148,7 +148,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: STARFRONT-v0.7.0-source-snapshot
-          path: \${{ runner.temp }}/starfront-v0.7.0-source.tar.xz
+          path: ${{ runner.temp }}/starfront-v0.7.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
