@@ -114,6 +114,18 @@ jobs:
           path.write_text(source, encoding="utf-8")
           PY
           grep -q 'config/version="0.7.1"' "$PROJECT_DIR/project.godot"
+          python3 - "$PROJECT_DIR/export_presets.cfg" <<'PY'
+          from pathlib import Path
+          import re, sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          source = re.sub(r'package/unique_name="[^"]+"', 'package/unique_name="com.starfront.sandbox.v071"', source)
+          source = re.sub(r'package/name="[^"]+"', 'package/name="STARFRONT v0.7.1"', source)
+          source = re.sub(r'version/code=[0-9]+', 'version/code=71', source)
+          source = re.sub(r'version/name="[^"]+"', 'version/name="0.7.1"', source)
+          path.write_text(source, encoding="utf-8")
+          PY
+          grep -Fq 'package/unique_name="com.starfront.sandbox.v071"' "$PROJECT_DIR/export_presets.cfg"
           grep -Fq 'CombatShowcase="*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
           python3 - "$PROJECT_DIR/scripts/main.gd" <<'PY'
           from pathlib import Path
