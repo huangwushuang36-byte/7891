@@ -11,6 +11,8 @@ var _campaign_panel: PanelContainer
 var _campaign_status: Label
 var _sounds: Dictionary = {}
 var _last_sfx_ms := 0
+var _campaign_active := false
+var _campaign_targets_remaining := 0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -156,7 +158,7 @@ func _register_unit(node: Node3D) -> void:
 	var id := node.get_instance_id()
 	if _units.has(id) or _units.size() > 190 or not _has_prop(node, "hp"):
 		return
-	_units[id] = {"ref": weakref(node), "hp": _number(node, "hp", 100.0), "dead_fx": false, "flat": false}
+	_units[id] = {"ref": weakref(node), "hp": _number(node, "hp", 100.0), "dead_fx": false, "flat": false, "campaign_enemy": node.has_meta("sf_campaign_enemy"), "enemy_counted": false}
 
 func _update_projectiles(delta: float) -> void:
 	for id in _projectiles.keys():
@@ -178,6 +180,7 @@ func _update_units() -> void:
 		var data: Dictionary = _units[id]
 		var node: Object = (data.ref as WeakRef).get_ref()
 		if not is_instance_valid(node) or not node is Node3D:
+			_campaign_enemy_lost(data)
 			_units.erase(id)
 			continue
 		var hp := _number(node, "hp", float(data.hp))
@@ -188,6 +191,7 @@ func _update_units() -> void:
 			data.hp = hp
 		if hp <= 0.0 and old_hp > 0.0 and not bool(data.dead_fx) and not bool(data.flat):
 			data.dead_fx = true
+			_campaign_enemy_lost(data)
 			_ragdoll(node as Node3D)
 
 func _micro_spark(at: Vector3, color: Color) -> void:
@@ -565,12 +569,34 @@ func _add_campaign_button(parent: VBoxContainer, label: String, amount: int) -> 
 	button.pressed.connect(_launch_campaign_chapter.bind(label, amount))
 	parent.add_child(button)
 
+func _campaign_enemy_lost(data: Dictionary) -> void:
+	if not _campaign_active or not bool(data.get("campaign_enemy", false)) or bool(data.get("enemy_counted", false)):
+		return
+	data.enemy_counted = true
+	_campaign_targets_remaining = maxi(0, _campaign_targets_remaining - 1)
+	if is_instance_valid(_campaign_status):
+		_campaign_status.text = "战役目标：剩余敌军 " + str(_campaign_targets_remaining)
+	if _campaign_targets_remaining <= 0:
+		_campaign_active = false
+		if is_instance_valid(_campaign_status):
+			_campaign_status.text = "任务完成 · " + str(Time.get_datetime_string_from_system(false, true))
+		_play_sfx("launch", _battle_center(), -1.0)
+
 func _launch_campaign_chapter(label: String, amount: int) -> void:
 	var templates: Array[Node3D] = []
+	var friendly_team := 0
 	for data in _units.values():
 		var obj: Object = (data.ref as WeakRef).get_ref()
 		if is_instance_valid(obj) and obj is Node3D and _has_prop(obj, "team"):
-			templates.append(obj as Node3D)
+			if int(obj.get("team")) == 0:
+				templates.append(obj as Node3D)
+	if templates.is_empty():
+		for data in _units.values():
+			var obj: Object = (data.ref as WeakRef).get_ref()
+			if is_instance_valid(obj) and obj is Node3D and _has_prop(obj, "team"):
+				templates.append(obj as Node3D)
+				friendly_team = int(obj.get("team"))
+				break
 	if templates.is_empty():
 		_campaign_status.text = "先部署双方部队，再选择章节。"
 		_play_sfx("deny", _battle_center(), -6.0)
@@ -578,6 +604,9 @@ func _launch_campaign_chapter(label: String, amount: int) -> void:
 	var root := get_tree().current_scene
 	if root == null:
 		return
+	_campaign_active = true
+	_campaign_targets_remaining = amount
+	_campaign_status.text = label + " · 目标：歼灭全部敌军"
 	for i in range(amount):
 		var source: Node3D = templates[i % templates.size()]
 		var clone: Node = source.duplicate()
@@ -586,7 +615,8 @@ func _launch_campaign_chapter(label: String, amount: int) -> void:
 		root.add_child(clone)
 		var spawned := clone as Node3D
 		spawned.global_position = source.global_position + Vector3(float((i % 5) - 2) * 2.3, 0.0, -16.0 - float(i / 5) * 2.5)
-		spawned.set("team", 1 - int(source.get("team")))
+		spawned.set("team", 1 - friendly_team)
+		spawned.set_meta("sf_campaign_enemy", true)
 		if _has_prop(spawned, "hp") and _has_prop(spawned, "max_hp"):
 			spawned.set("hp", spawned.get("max_hp"))
 		if spawned.has_method("stop"):
