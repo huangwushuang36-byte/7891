@@ -864,6 +864,7 @@ func set_battlefield(index: int) -> void:
 		light.global_position = center + Vector3(cos(angle) * 34.0, 9.0, sin(angle) * 34.0)
 
 	_build_battlefield_landmark(center, primary, glow, dark)
+	_build_battlefield_cover(center, primary, glow, dark)
 	var subtitle := "地形环带已重构 · 中央布阵区保持开放"
 	_announce_banner("战场切换 · " + BATTLEFIELD_NAMES[_map_index], subtitle, glow)
 
@@ -1169,3 +1170,57 @@ func _build_battlefield_landmark(center: Vector3, primary: Color, glow: Color, d
 				engine.material_override = _material(glow, 4.6)
 				_map_root.add_child(engine)
 				engine.global_position = center + Vector3(side * 13.0, 34.8, -65.0)
+
+func _add_battlefield_cover(center: Vector3, offset: Vector3, size: Vector3, tint: Color, yaw: float = 0.0) -> void:
+	var body := StaticBody3D.new()
+	body.name = "BattlefieldCover"
+	body.collision_layer = 1
+	body.collision_mask = 2
+	_map_root.add_child(body)
+	body.global_position = center + offset + Vector3(0.0, size.y * 0.5, 0.0)
+	body.rotation.y = yaw
+	var collision := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = size
+	collision.shape = box_shape
+	body.add_child(collision)
+	var shell := MeshInstance3D.new()
+	var shell_mesh := BoxMesh.new()
+	shell_mesh.size = size
+	shell.mesh = shell_mesh
+	shell.material_override = _material(tint, 0.7)
+	body.add_child(shell)
+	var light_strip := MeshInstance3D.new()
+	var strip_mesh := BoxMesh.new()
+	strip_mesh.size = Vector3(maxf(0.3, size.x * 0.84), 0.12, maxf(0.18, size.z * 0.88))
+	light_strip.mesh = strip_mesh
+	light_strip.position.y = size.y * 0.31
+	light_strip.material_override = _material(Color(0.18, 0.88, 1.0), 3.0)
+	body.add_child(light_strip)
+
+func _build_battlefield_cover(center: Vector3, primary: Color, glow: Color, dark: Color) -> void:
+	# Solid cover sits on the outer lanes, preserving a wide, simple deployment zone.
+	match _map_index:
+		0:
+			for side in [-1.0, 1.0]:
+				_add_battlefield_cover(center, Vector3(side * 24.0, 0.0, -13.0), Vector3(3.6, 8.0, 13.0), dark, side * -0.12)
+				_add_battlefield_cover(center, Vector3(side * 24.0, 0.0, 13.0), Vector3(3.6, 6.0, 10.0), primary.darkened(0.28), side * 0.12)
+		1:
+			for side in [-1.0, 1.0]:
+				for fore in [-1.0, 1.0]:
+					_add_battlefield_cover(center, Vector3(side * 23.0, 0.0, fore * 21.0), Vector3(5.2, 10.0, 5.2), dark, side * fore * 0.18)
+		2:
+			for i in range(8):
+				var angle := TAU * float(i) / 8.0
+				var radius := 21.0 + float(i % 2) * 2.0
+				var offset := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+				_add_battlefield_cover(center, offset, Vector3(4.2, 2.8 + float(i % 3), 6.5), dark if i % 2 == 0 else primary.darkened(0.3), angle)
+		3:
+			for side in [-1.0, 1.0]:
+				for segment in range(3):
+					var z := -16.0 + float(segment) * 16.0
+					_add_battlefield_cover(center, Vector3(side * 26.0, 0.0, z), Vector3(4.4, 7.5, 12.0), primary, side * 0.08)
+		4:
+			for side in [-1.0, 1.0]:
+				_add_battlefield_cover(center, Vector3(side * 24.0, 0.0, -20.0), Vector3(11.0, 6.0, 4.5), dark, side * -0.06)
+				_add_battlefield_cover(center, Vector3(side * 24.0, 0.0, 17.0), Vector3(8.0, 5.0, 4.0), primary.darkened(0.28), side * 0.08)
