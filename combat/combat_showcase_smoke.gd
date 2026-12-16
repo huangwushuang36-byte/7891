@@ -25,6 +25,17 @@ func _run() -> void:
 			push_error("COMBAT SHOWCASE FAIL: missing CC0 mech model " + model_name)
 			quit(1)
 			return
+	var mech_test := Node3D.new()
+	mech_test.name = "HaodongshenModelSmokeTest"
+	root.add_child(mech_test)
+	fx.call("_attach_quaternius_mech_fusion", mech_test)
+	fx.call("_build_haodongshen_armor", mech_test)
+	for part_name in ["皓动神_主机甲_George", "融合机甲_左肩_Leela", "融合机甲_右肩_Mike", "融合机甲_背部核心_Stan", "HAODONGSHEN_CompositeArmor"]:
+		if mech_test.get_node_or_null(part_name) == null:
+			push_error("COMBAT SHOWCASE FAIL: model fusion part missing " + part_name)
+			quit(1)
+			return
+	mech_test.queue_free()
 	fx.call("summon_haodongshen")
 	fx.call("haodongshen_ultimate")
 	fx.call("play_dimensional_sheet")
@@ -50,5 +61,5 @@ func _run() -> void:
 		quit(1)
 		return
 	await create_timer(0.2).timeout
-	print("COMBAT SHOWCASE PASS: dimensional sheet, proton beam, procedural SFX, physical ragdoll, Haodongshen APIs and runtime FX initialized")
+	print("COMBAT SHOWCASE PASS: dimensional sheet, proton beam, procedural SFX, physical ragdoll, four imported mech models, Haodongshen armor assembly and runtime FX initialized")
 	quit(0)
