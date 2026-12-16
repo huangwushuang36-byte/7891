@@ -559,7 +559,7 @@ func _build_hud() -> void:
 	panel.offset_left = -236.0
 	panel.offset_right = -10.0
 	panel.offset_top = 82.0
-	panel.offset_bottom = 304.0
+	panel.offset_bottom = 342.0
 	_hud.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
@@ -600,11 +600,11 @@ func _build_hud() -> void:
 	column.add_child(campaign)
 	_campaign_panel = PanelContainer.new()
 	_campaign_panel.visible = false
-	_campaign_panel.anchor_left = 1.0
-	_campaign_panel.anchor_right = 1.0
-	_campaign_panel.offset_left = -236.0
-	_campaign_panel.offset_right = -10.0
-	_campaign_panel.offset_top = 112.0
+	_campaign_panel.anchor_left = 0.0
+	_campaign_panel.anchor_right = 0.0
+	_campaign_panel.offset_left = 10.0
+	_campaign_panel.offset_right = 236.0
+	_campaign_panel.offset_top = 82.0
 	_campaign_panel.offset_bottom = 348.0
 	_hud.add_child(_campaign_panel)
 	var scroll := ScrollContainer.new()
@@ -1093,7 +1093,7 @@ func gold_color() -> Color:
 	return Color(0.92, 0.52, 0.12)
 
 func _map_block(at: Vector3, size: Vector3, tint: Color, solid: bool) -> void:
-	var body := StaticBody3D.new() if solid else Node3D.new()
+	var body: Node3D = StaticBody3D.new() if solid else Node3D.new()
 	_map_root.add_child(body)
 	body.position = at
 	var mesh := BoxMesh.new()
