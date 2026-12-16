@@ -54,7 +54,7 @@ func _run() -> void:
 		push_error("HAODONG SHEN FAIL: base combat unit script missing")
 		quit(1)
 		return
-	var enemy: Node = enemy_script.new()
+	var enemy: Node3D = enemy_script.new() as Node3D
 	enemy.call("setup", "TITAN", 1)
 	root.add_child(enemy)
 	enemy.global_position = hero.global_position + Vector3(0.0, 0.0, -12.0)
@@ -70,7 +70,7 @@ func _run() -> void:
 		push_error("HAODONG SHEN FAIL: main battle manager missing")
 		quit(1)
 		return
-	var friendly: Node = enemy_script.new()
+	var friendly: Node3D = enemy_script.new() as Node3D
 	friendly.call("setup", "TITAN", 0)
 	battle_manager.add_child(friendly)
 	friendly.global_position = Vector3(-5.0, 0.0, 18.0)
