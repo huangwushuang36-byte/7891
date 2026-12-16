@@ -103,7 +103,19 @@ jobs:
           source = re.sub(r'config/version="0[.]5[.][01]"', 'config/version="0.7.0"', source)
           entry = 'CombatShowcase="*res://scripts/combat_showcase.gd"'
           if entry not in source:
-              match = re.search(r'(?m)^\\[autoload\\]\\s*        shell: bash
+              match = re.search(r'(?m)^\[autoload\]\s*$', source)
+              if match:
+                  insert_at = match.end()
+                  source = source[:insert_at] + "\n" + entry + source[insert_at:]
+              else:
+                  source = source.rstrip() + "\n\n[autoload]\n" + entry + "\n"
+          path.write_text(source, encoding="utf-8")
+          PY
+          grep -q 'config/version="0.7.0"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'CombatShowcase="*res://scripts/combat_showcase.gd"' "$PROJECT_DIR/project.godot"
+
+      - name: Fetch CC0 Kenney Space Kit models
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/quaternius-library"
@@ -136,7 +148,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: STARFRONT-v0.7.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.7.0-source.tar.xz
+          path: \${{ runner.temp }}/starfront-v0.7.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
