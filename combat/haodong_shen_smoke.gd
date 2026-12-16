@@ -23,6 +23,14 @@ func _run() -> void:
 		push_error("HAODONG SHEN FAIL: battlefield scenery did not initialize (children=" + str(map_root.get_child_count() if map_root != null else -1) + ")")
 		quit(1)
 		return
+	var cover_count := 0
+	for map_child in map_root.get_children():
+		if map_child is StaticBody3D:
+			cover_count += 1
+	if cover_count < 8:
+		push_error("HAODONG SHEN FAIL: map lacks solid tactical cover and collision geometry")
+		quit(1)
+		return
 
 	director.call("deploy_haodong_shen")
 	await process_frame
