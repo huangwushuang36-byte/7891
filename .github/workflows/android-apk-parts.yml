@@ -176,7 +176,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: STARFRONT-v0.8.1-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.7.1-source.tar.xz
+          path: ${{ runner.temp }}/starfront-v0.8.1-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -261,11 +261,11 @@ jobs:
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.7.1-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.8.1-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: STARFRONT-v0.8.1-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.7.1-debug.apk
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.8.1-debug.apk
           if-no-files-found: error
