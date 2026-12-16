@@ -232,9 +232,9 @@ jobs:
 , source)
               if match:
                   insert_at = match.end()
-                  source = source[:insert_at] + "\\n" + entry + source[insert_at:]
+                  source = source[:insert_at] + "\n" + entry + source[insert_at:]
               else:
-                  source = source.rstrip() + "\\n\\n[autoload]\\n" + entry + "\\n"
+                  source = source.rstrip() + "\n\n[autoload]\n" + entry + "\n"
           path.write_text(source, encoding="utf-8")
           PY
           grep -q 'config/version="0.7.0"' "$PROJECT_DIR/project.godot"
