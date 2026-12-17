@@ -203,32 +203,27 @@ jobs:
           patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_core.patch"
           python3 - "$PROJECT_DIR/scripts/main.gd" <<'PY'
           from pathlib import Path
-          import re, sys
+          import sys
           path = Path(sys.argv[1])
           source = path.read_text(encoding="utf-8")
           start = source.index("func _kind_description")
-          end = source.index("\\nfunc _select_kind", start)
+          end = source.index("\nfunc _select_kind", start)
           lines = source[start:end].splitlines(keepends=True)
           carrier_indices = [i for i, line in enumerate(lines) if line.lstrip().startswith('"CARRIER":')]
           if len(carrier_indices) != 2:
               raise SystemExit(f"Expected two CARRIER entries in kind descriptions, found {len(carrier_indices)}")
-          # Retain the carrier's role description and remove the duplicate skill-text key.
           del lines[carrier_indices[1]]
           source = source[:start] + "".join(lines) + source[end:]
-          source, fallback_count = re.subn(
-              r'BattleUnit\\.SKILL_PROFILES\\.get\\(kind,\\s*BattleUnit\\.SKILL_PROFILES\\["RIFLE"\\]\\)',
-              'BattleUnit.SKILL_PROFILES.get(kind, {"name": "战术技能", "cooldown": 16.0})',
-              source, count=1
-          )
-          if fallback_count != 1:
+          old_fallback = 'BattleUnit.SKILL_PROFILES.get(kind, BattleUnit.SKILL_PROFILES["RIFLE"])'
+          new_fallback = 'BattleUnit.SKILL_PROFILES.get(kind, {"name": "战术技能", "cooldown": 16.0})'
+          if old_fallback not in source:
               raise SystemExit("Expected stale RIFLE skill fallback was not found")
-          source, boss_count = re.subn(
-              r'var boss_unaffordable\\s*:=\\s*game_mode != "SANDBOX" and funds\\[selected_team\\] < int\\(SUPERWEAPON_COSTS\\.HAODONGSHEN\\)',
-              'var boss_unaffordable: bool = game_mode != "SANDBOX" and int(funds[selected_team]) < int(SUPERWEAPON_COSTS.HAODONGSHEN)',
-              source, count=1
-          )
-          if boss_count != 1:
+          source = source.replace(old_fallback, new_fallback, 1)
+          old_boss = 'var boss_unaffordable := game_mode != "SANDBOX" and funds[selected_team] < int(SUPERWEAPON_COSTS.HAODONGSHEN)'
+          new_boss = 'var boss_unaffordable: bool = game_mode != "SANDBOX" and int(funds[selected_team]) < int(SUPERWEAPON_COSTS.HAODONGSHEN)'
+          if old_boss not in source:
               raise SystemExit("Expected untyped Haodongshen affordability expression was not found")
+          source = source.replace(old_boss, new_boss, 1)
           path.write_text(source, encoding="utf-8")
           PY
           python3 - "$PROJECT_DIR/scripts/main.gd" <<'PY'
@@ -236,7 +231,7 @@ jobs:
           import sys
           source = Path(sys.argv[1]).read_text(encoding="utf-8")
           start = source.index("func _kind_description")
-          end = source.index("\\nfunc _select_kind", start)
+          end = source.index("\nfunc _select_kind", start)
           block = source[start:end]
           assert block.count('"CARRIER":') == 1, "duplicate CARRIER dictionary key"
           assert 'SKILL_PROFILES["RIFLE"]' not in block, "removed RIFLE profile used as fallback"
