@@ -182,7 +182,7 @@ jobs:
           path.write_text(source.replace(old, new, 1), encoding="utf-8")
           main_path = path.with_name("main.gd")
           main_source = main_path.read_text(encoding="utf-8")
-          old_filter = "\\n".join(["    var targets: Array = []", "    for unit in units:", "        if is_instance_valid(unit) and unit.team != selected_team and absf(unit.global_position.z) <= 4.6:", "            targets.append(unit)"])
+          old_filter = chr(10).join(["    var targets: Array = []", "    for unit in units:", "        if is_instance_valid(unit) and unit.team != selected_team and absf(unit.global_position.z) <= 4.6:", "            targets.append(unit)"])
           new_filter = "    var targets: Array = _enemy_units_for_team(selected_team)"
           if old_filter not in main_source:
               raise SystemExit("Expected center-strip-only dimensional strike target filter was not found")
