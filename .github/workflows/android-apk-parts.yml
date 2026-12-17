@@ -330,7 +330,7 @@ jobs:
             find "$PROJECT_DIR" -name '*.rej' -print
             exit 1
           fi
-                    python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" "$PROJECT_DIR/scripts/projectile.gd" <<'PY'
+          python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" "$PROJECT_DIR/scripts/projectile.gd" <<'PY'
           from pathlib import Path
           import sys
           unit_path, showcase_path, smoke_path, projectile_path = map(Path, sys.argv[1:5])
