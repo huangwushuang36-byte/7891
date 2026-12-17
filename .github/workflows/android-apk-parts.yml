@@ -205,6 +205,14 @@ jobs:
           grep -Fq 'package/unique_name="com.starfront.sandbox.v090"' "$PROJECT_DIR/export_presets.cfg"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
 
+      - name: Trim active roster to curated machine and vehicle assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode patches/v090_assets.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v090_assets.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_assets.patch"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+
       - name: Fetch CC0 models, distinct unit weapons and large-theater scenery
         shell: bash
         run: |
