@@ -13,7 +13,7 @@
 
 ## Quaternius Animated Mech Pack
 - Source: https://github.com/trebeljahr/quaternius-showcase
-- Only George, Leela, Mike and Stan GLBs are downloaded for the Haodongshen fusion model.
+- George, Leela and Mike are three separate mech bodies. Haodongshen uses an original STARFRONT chassis rather than a fusion of these units.
 - License: CC0 1.0 according to the upstream Quaternius license inventory.
 
 ## Open-source RTS references
