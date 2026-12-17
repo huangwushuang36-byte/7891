@@ -195,6 +195,16 @@ jobs:
           grep -Fq 'collision_mask = 3' "$PROJECT_DIR/scripts/unit.gd"
           grep -Fq 'func apply_impact(' "$PROJECT_DIR/scripts/unit.gd"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+      - name: Apply v0.9.0 curated machine sandbox and story rework
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode patches/v090_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v090_core.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_core.patch"
+          grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'package/unique_name="com.starfront.sandbox.v090"' "$PROJECT_DIR/export_presets.cfg"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+
       - name: Fetch CC0 models, distinct unit weapons and large-theater scenery
         shell: bash
         run: |
@@ -213,7 +223,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.8.2-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.9.0-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit' \
@@ -225,7 +235,7 @@ jobs:
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.8.2-source-snapshot
+          name: STARFRONT-v0.9.0-source-snapshot
           path: ${{ runner.temp }}/starfront-v0.8.2-source.tar.xz
           if-no-files-found: error
 
@@ -306,7 +316,7 @@ jobs:
             exit 1
           fi
           grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.8.2-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.9.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
@@ -316,6 +326,6 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.8.2-Android-debug-APK
+          name: STARFRONT-v0.9.0-Android-debug-APK
           path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.8.2-debug.apk
           if-no-files-found: error
