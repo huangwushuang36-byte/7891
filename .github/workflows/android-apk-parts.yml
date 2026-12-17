@@ -443,10 +443,10 @@ jobs:
                   raise SystemExit("Combat showcase map state marker missing")
               showcase = showcase.replace(map_marker, map_marker + nl + "var _rotation_animations: Array[Dictionary] = []", 1)
           if "_update_rotation_animations(delta)" not in showcase:
-          process_update = tab + "_update_projectiles()"
+              process_update = tab + "_update_projectiles()"
               if showcase.count(process_update) != 1:
                   raise SystemExit("Combat showcase process update marker ambiguous")
-              showcase = showcase.replace(process_update, process_update + nl + "    _update_rotation_animations(delta)", 1)
+              showcase = showcase.replace(process_update, process_update + nl + tab + "_update_rotation_animations(delta)", 1)
           if "func _update_rotation_animations(delta: float) -> void:" not in showcase:
               process_func_marker = "func _on_node_added(node: Node) -> void:"
               rotation_method = nl.join([
