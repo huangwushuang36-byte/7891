@@ -343,9 +343,10 @@ jobs:
           unit = unit[:before_fit] + bone_helper + unit[before_fit:]
           unit_path.write_text(unit, encoding="utf-8")
           showcase = showcase_path.read_text(encoding="utf-8")
-          copy_marker = "    var mesh_copy := visual.duplicate() as Node3D\n    if mesh_copy == null:\n        ragdoll.queue_free()\n        return\n"
-          copy_insert = copy_marker + "    if unit.has_method(\"strip_unconstrained_physics_bones\"):\n        unit.call(\"strip_unconstrained_physics_bones\", mesh_copy)\n"
-          if showcase.count(copy_marker) != 1:
+          tab = chr(9)
+          nl = chr(10)
+          copy_marker = tab + "var mesh_copy := visual.duplicate() as Node3D" + nl + tab + "if mesh_copy == null:" + nl + tab * 2 + "ragdoll.queue_free()" + nl + tab * 2 + "return" + nl
+          copy_insert = copy_marker + tab + 'if unit.has_method("strip_unconstrained_physics_bones"):' + nl + tab * 2 + 'unit.call("strip_unconstrained_physics_bones", mesh_copy)' + nl
               raise SystemExit("Ragdoll visual duplication block is ambiguous")
           showcase = showcase.replace(copy_marker, copy_insert, 1)
           showcase_path.write_text(showcase, encoding="utf-8")
