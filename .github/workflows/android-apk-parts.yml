@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, master]
   push:
-    branches: [main, master]
+    branches: [main, master, v0.9.0-free-sandbox-cinematic-rework]
 
 permissions:
   contents: read
@@ -136,49 +136,390 @@ jobs:
           path.write_text(source, encoding="utf-8")
           PY
 
-      - name: Fetch CC0 Kenney Space Kit models
+      - name: Apply v0.8.1 unique roster, skills and large theater patch
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/quaternius-library"
-          cp tools/fetch_open_assets.sh "$PROJECT_DIR/tools/fetch_open_assets.sh"
+          base64 --decode patches/v081_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v081_core.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v081_core.patch"
+          grep -q 'config/version="0.8.1"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'package/unique_name="com.starfront.sandbox.v081"' "$PROJECT_DIR/export_presets.cfg"
+          # Godot 4.8 does not infer concrete types from BattleUnit references held in Array.
+          sed -i \
+            -e 's/var distance := enemy.global_position.distance_to(at)/var distance: float = enemy.global_position.distance_to(at)/' \
+            -e 's/var falloff := 1.0 - 0.35 \* (distance \/ maxf(radius, 0.1))/var falloff: float = 1.0 - 0.35 * (distance \/ maxf(radius, 0.1))/' \
+            -e 's/var relative := enemy.global_position + Vector3.UP \* 0.8 - start/var relative: Vector3 = enemy.global_position + Vector3.UP * 0.8 - start/' \
+            -e 's/var projection := relative.dot(direction)/var projection: float = relative.dot(direction)/' \
+            -e 's/var nearest := start + direction \* projection/var nearest: Vector3 = start + direction * projection/' \
+            -e 's/var rel := candidate.global_position - start/var rel: Vector3 = candidate.global_position - start/' \
+            -e 's/var projection := rel.dot(direction)/var projection: float = rel.dot(direction)/' \
+            -e 's/var closest := start + direction \* projection/var closest: Vector3 = start + direction * projection/' \
+            -e 's/var offset := enemy.global_position - source.global_position/var offset: Vector3 = enemy.global_position - source.global_position/' \
+            -e 's/var distance := offset.length()/var distance: float = offset.length()/' \
+            -e 's/var rel_boss := enemy.global_position - source.global_position/var rel_boss: Vector3 = enemy.global_position - source.global_position/' \
+            -e 's/var projection_boss := rel_boss.dot(forward_boss)/var projection_boss: float = rel_boss.dot(forward_boss)/' \
+            -e 's/var nearest_boss := source.global_position + forward_boss \* projection_boss/var nearest_boss: Vector3 = source.global_position + forward_boss * projection_boss/' \
+            "$PROJECT_DIR/scripts/main.gd"
+          grep -Fq 'var relative: Vector3' "$PROJECT_DIR/scripts/main.gd"
+          grep -Fq 'var rel_boss: Vector3' "$PROJECT_DIR/scripts/main.gd"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+
+      - name: Apply v0.8.2 Godot 4.8 fix and TABS-style impact physics
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode patches/v082_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v082_core.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v082_core.patch"
+          python3 - "$PROJECT_DIR/scripts/combat_showcase.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          old = chr(9) * 3 + "_flash(finish + offset, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)"
+          new = chr(9) * 3 + "_flash(finish, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)"
+          if old not in source:
+              raise SystemExit("Expected out-of-scope bomber offset expression was not found")
+          path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          main_path = path.with_name("main.gd")
+          main_source = main_path.read_text(encoding="utf-8")
+          old_filter = chr(10).join(["    var targets: Array = []", "    for unit in units:", "        if is_instance_valid(unit) and unit.team != selected_team and absf(unit.global_position.z) <= 4.6:", "            targets.append(unit)"])
+          new_filter = "    var targets: Array = _enemy_units_for_team(selected_team)"
+          if old_filter not in main_source:
+              raise SystemExit("Expected center-strip-only dimensional strike target filter was not found")
+          main_path.write_text(main_source.replace(old_filter, new_filter, 1), encoding="utf-8")
+          PY
+          grep -Fq '_flash(finish, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)' "$PROJECT_DIR/scripts/combat_showcase.gd"
+          grep -Fq 'var targets: Array = _enemy_units_for_team(selected_team)' "$PROJECT_DIR/scripts/main.gd"
+          grep -q 'config/version="0.8.2"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'relative_transform * mesh_instance.get_aabb()' "$PROJECT_DIR/scripts/unit.gd"
+          grep -Fq 'collision_mask = 3' "$PROJECT_DIR/scripts/unit.gd"
+          grep -Fq 'func apply_impact(' "$PROJECT_DIR/scripts/unit.gd"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+      - name: Apply v0.9.0 curated machine sandbox and story rework
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode patches/v090_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v090_core.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_core.patch"
+          python3 - "$PROJECT_DIR/scripts/main.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          start = source.index("func _kind_description")
+          end = source.index("\nfunc _select_kind", start)
+          lines = source[start:end].splitlines(keepends=True)
+          carrier_indices = [i for i, line in enumerate(lines) if line.lstrip().startswith('"CARRIER":')]
+          if len(carrier_indices) != 2:
+              raise SystemExit(f"Expected two CARRIER entries in kind descriptions, found {len(carrier_indices)}")
+          del lines[carrier_indices[1]]
+          source = source[:start] + "".join(lines) + source[end:]
+          old_fallback = 'BattleUnit.SKILL_PROFILES.get(kind, BattleUnit.SKILL_PROFILES["RIFLE"])'
+          new_fallback = 'BattleUnit.SKILL_PROFILES.get(kind, {"name": "战术技能", "cooldown": 16.0})'
+          if old_fallback not in source:
+              raise SystemExit("Expected stale RIFLE skill fallback was not found")
+          source = source.replace(old_fallback, new_fallback, 1)
+          old_boss = 'var boss_unaffordable := game_mode != "SANDBOX" and funds[selected_team] < int(SUPERWEAPON_COSTS.HAODONGSHEN)'
+          new_boss = 'var boss_unaffordable: bool = game_mode != "SANDBOX" and int(funds[selected_team]) < int(SUPERWEAPON_COSTS.HAODONGSHEN)'
+          if old_boss not in source:
+              raise SystemExit("Expected untyped Haodongshen affordability expression was not found")
+          source = source.replace(old_boss, new_boss, 1)
+          path.write_text(source, encoding="utf-8")
+          PY
+          python3 - "$PROJECT_DIR/scripts/main.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          source = Path(sys.argv[1]).read_text(encoding="utf-8")
+          start = source.index("func _kind_description")
+          end = source.index("\nfunc _select_kind", start)
+          block = source[start:end]
+          assert block.count('"CARRIER":') == 1, "duplicate CARRIER dictionary key"
+          assert 'SKILL_PROFILES["RIFLE"]' not in block, "removed RIFLE profile used as fallback"
+          assert 'var boss_unaffordable: bool' in source, "boss affordability must be explicitly typed"
+          print("PASS - curated skill description and boss UI parser regressions")
+          PY
+          python3 - "$PROJECT_DIR/scripts/combat_showcase.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          old = chr(9) + 'var path := "res://assets/models/shooter-library/" + category + "/" + file_name'
+          tab = chr(9)
+          new_lines = [
+              tab + "var asset_group := category",
+              tab + 'if category == "buildings":',
+              tab * 2 + 'if file_name.begins_with("k-city-commercial-"):',
+              tab * 3 + 'asset_group = "city-commercial"',
+              tab * 2 + 'elif file_name.begins_with("k-city-industrial-"):',
+              tab * 3 + 'asset_group = "city-industrial"',
+              tab * 2 + 'elif file_name.begins_with("k-city-roads-"):',
+              tab * 3 + 'asset_group = "city-roads"',
+              tab * 2 + 'elif file_name.begins_with("k-factory-"):',
+              tab * 3 + 'asset_group = "factory"',
+              tab + 'elif category == "sci-fi":',
+              tab * 2 + 'asset_group = "modular-space"',
+              tab + 'var path := "res://assets/models/shooter-library/" + asset_group + "/" + file_name',
+          ]
+          new = chr(10).join(new_lines)
+          if source.count(old) != 1:
+              raise SystemExit("Expected one generic shooter prop path resolver")
+          source = source.replace(old, new, 1)
+          if "k-space-gate-complex.glb" in source:
+              source = source.replace("k-space-gate-complex.glb", "k-modular-space-gate.glb")
+          path.write_text(source, encoding="utf-8")
+          verify = path.read_text(encoding="utf-8")
+          required = [
+              tab + "var asset_group := category",
+              tab + 'if category == "buildings":',
+              tab * 2 + 'if file_name.begins_with("k-city-commercial-"):',
+              tab * 3 + 'asset_group = "city-commercial"',
+              tab * 2 + 'elif file_name.begins_with("k-city-industrial-"):',
+              tab * 3 + 'asset_group = "city-industrial"',
+              tab * 2 + 'elif file_name.begins_with("k-city-roads-"):',
+              tab * 3 + 'asset_group = "city-roads"',
+              tab * 2 + 'elif file_name.begins_with("k-factory-"):',
+              tab * 3 + 'asset_group = "factory"',
+              tab + 'elif category == "sci-fi":',
+              tab * 2 + 'asset_group = "modular-space"',
+              tab + 'var path := "res://assets/models/shooter-library/" + asset_group + "/" + file_name',
+          ]
+          if not all(line in verify for line in required):
+              raise SystemExit("Map prop resolver indentation or kit routing is incorrect")
+          if "k-space-gate-complex.glb" in verify:
+              raise SystemExit("Map still references the unsupported Space Kit atlas")
+          print("PASS - map props resolve original Kenney kit folders with valid GDScript indentation")
+          PY
+          grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'package/unique_name="com.starfront.sandbox.v090"' "$PROJECT_DIR/export_presets.cfg"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+          python3 - "$PROJECT_DIR/tests/runtime_smoke.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          replacements = {
+              "var blue_before := game.units.size()": "var blue_before: int = game.units.size()",
+              "var red_before := game.units.size()": "var red_before: int = game.units.size()",
+              "var before_formation := game.units.size()": "var before_formation: int = game.units.size()",
+          }
+          for old, new in replacements.items():
+              if source.count(old) != 1:
+                  raise SystemExit(f"Expected one runtime smoke expression: {old}")
+              source = source.replace(old, new, 1)
+          path.write_text(source, encoding="utf-8")
+          verify = path.read_text(encoding="utf-8")
+          for name in ("blue_before", "red_before", "before_formation"):
+              if f"var {name}: int = game.units.size()" not in verify:
+                  raise SystemExit(f"Missing explicit integer type for {name}")
+          print("PASS - dynamic unit-count smoke variables are explicitly typed")
+          PY
+
+      - name: Trim active roster to curated machine and vehicle assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode patches/v090_assets.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v090_assets.patch"
+          PATCH_STATUS=0
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_assets.patch" || PATCH_STATUS=$?
+          # The bundled project snapshot omits the notices file; only that metadata hunk may reject.
+          if [[ -f "$PROJECT_DIR/THIRD_PARTY_NOTICES.md.rej" ]]; then
+            rm -f "$PROJECT_DIR/THIRD_PARTY_NOTICES.md.rej"
+          fi
+          if find "$PROJECT_DIR" -name '*.rej' -print -quit | grep -q .; then
+            echo "Unexpected rejected gameplay/source patch hunk (patch status $PATCH_STATUS)." >&2
+            find "$PROJECT_DIR" -name '*.rej' -print
+            exit 1
+          fi
+          python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" "$PROJECT_DIR/scripts/projectile.gd" <<'PY'
+          from pathlib import Path
+          import re, sys
+          unit_path, showcase_path, smoke_path, projectile_path = map(Path, sys.argv[1:5])
+          nl = chr(10)
+          tab = chr(9)
+
+          # Imported mesh bounds must be calculated in the source hierarchy's local space.
+          unit = unit_path.read_text(encoding="utf-8")
+          old_transform = "        var relative_transform: Transform3D = model.global_transform.affine_inverse() * mesh_instance.global_transform"
+          new_transform = "        var relative_transform: Transform3D = _relative_transform_from(model, mesh_instance)"
+          if unit.count(old_transform) != 1:
+              raise SystemExit("Expected one out-of-tree global transform in imported model fitter")
+          unit = unit.replace(old_transform, new_transform, 1)
+          fit_marker = "func _fit_imported_model(model: Node3D, target_extent: float) -> void:" + nl
+          helper = nl.join([
+              "func _relative_transform_from(root_node: Node3D, target_node: Node3D) -> Transform3D:",
+              "    var chain: Array[Transform3D] = []",
+              "    var cursor: Node = target_node",
+              "    while cursor != root_node:",
+              "        if not (cursor is Node3D):",
+              "            return Transform3D.IDENTITY",
+              "        chain.push_front((cursor as Node3D).transform)",
+              "        cursor = cursor.get_parent()",
+              "        if cursor == null:",
+              "            return Transform3D.IDENTITY",
+              "    var result: Transform3D = Transform3D.IDENTITY",
+              "    for local_transform in chain:",
+              "        result = result * local_transform",
+              "    return result",
+          ]) + nl + nl
+          if fit_marker not in unit:
+              raise SystemExit("Imported model fitter declaration missing")
+          unit = unit.replace(fit_marker, helper + fit_marker, 1)
+          unique_marker = "    var model := packed.instantiate() as Node3D" + nl + "    if model == null:" + nl + "        return" + nl
+          if unit.count(unique_marker) != 1:
+              raise SystemExit("Imported model instantiation block is ambiguous")
+          unit = unit.replace(unique_marker, unique_marker + "    strip_unconstrained_physics_bones(model)" + nl, 1)
+          bone_helper = nl.join([
+              "func strip_unconstrained_physics_bones(root_node: Node) -> void:",
+              '    var simulators: Array = root_node.find_children("*", "PhysicalBoneSimulator3D", true, false)',
+              "    for simulator in simulators:",
+              "        var parent: Node = simulator.get_parent()",
+              "        if parent != null:",
+              "            parent.remove_child(simulator)",
+              "        simulator.free()",
+              '    var physical_bones: Array = root_node.find_children("*", "PhysicalBone3D", true, false)',
+              "    for physical_bone in physical_bones:",
+              "        var parent: Node = physical_bone.get_parent()",
+              "        if parent != null:",
+              "            parent.remove_child(physical_bone)",
+              "        physical_bone.free()",
+          ]) + nl + nl
+          before_fit = unit.index("func _relative_transform_from")
+          unit = unit[:before_fit] + bone_helper + unit[before_fit:]
+          unit_path.write_text(unit, encoding="utf-8")
+
+          # Register projectiles synchronously so a freed Node is never passed to call_deferred.
+          showcase = showcase_path.read_text(encoding="utf-8")
+          old_registration = tab * 2 + 'call_deferred("_register_node", node)'
+          if showcase.count(old_registration) != 1:
+              raise SystemExit("Expected single deferred projectile registration callback")
+          showcase = showcase.replace(old_registration, tab * 2 + "_register_node(node)", 1)
+
+          # Remove imported PhysicalBone nodes both before and after tree entry.
+          copy_marker = tab + "var mesh_copy := visual.duplicate() as Node3D" + nl + tab + "if mesh_copy == null:" + nl + tab * 2 + "ragdoll.queue_free()" + nl + tab * 2 + "return" + nl
+          copy_insert = copy_marker + tab + 'if unit.has_method("strip_unconstrained_physics_bones"):' + nl + tab * 2 + 'unit.call("strip_unconstrained_physics_bones", mesh_copy)' + nl
+          if showcase.count(copy_marker) != 1:
+              raise SystemExit("Ragdoll visual duplication block is ambiguous")
+          showcase = showcase.replace(copy_marker, copy_insert, 1)
+          tree_marker = tab + "ragdoll.add_child(mesh_copy)" + nl
+          tree_insert = tree_marker + tab + 'if unit.has_method("strip_unconstrained_physics_bones"):' + nl + tab * 2 + 'unit.call("strip_unconstrained_physics_bones", mesh_copy)' + nl
+          if showcase.count(tree_marker) != 1:
+              raise SystemExit("Ragdoll add-child marker is ambiguous")
+          showcase = showcase.replace(tree_marker, tree_insert, 1)
+
+          # Replace zero-risk-prone infinite tweens with explicit delta-driven rotation.
+          projectile = projectile_path.read_text(encoding="utf-8")
+          old_vars = "var flight_clock := 0.0"
+          new_vars = old_vars + nl + "var spin_ring: MeshInstance3D" + nl + "var spin_speed := 0.0"
+          if projectile.count(old_vars) != 1:
+              raise SystemExit("Projectile flight clock declaration is ambiguous")
+          projectile = projectile.replace(old_vars, new_vars, 1)
+          spin_pattern = r'        var spin := create_tween\(\)\.set_loops\(\)\n        spin\.tween_property\(ring, "rotation:z", TAU, 0\.55 if source_kind == "SINGULARITY" else 0\.9\)(?:\.as_relative\(\))?'
+          new_spin_block = nl.join(["        spin_ring = ring", '        spin_speed = TAU / (0.55 if source_kind == "SINGULARITY" else 0.9)'])
+          projectile, spin_count = re.subn(spin_pattern, new_spin_block, projectile, count=1)
+          if spin_count != 1:
+              raise SystemExit("Projectile ring loop tween not found in supported source format")
+          process_marker = nl.join(["func _process(delta: float) -> void:", "    lifetime -= delta"])
+          process_insert = nl.join([
+              "func _process(delta: float) -> void:",
+              "    if is_instance_valid(spin_ring):",
+              "        spin_ring.rotation.z = fposmod(spin_ring.rotation.z + spin_speed * delta, TAU)",
+              "    lifetime -= delta"
+          ])
+          if projectile.count(process_marker) != 1:
+              raise SystemExit("Projectile process marker not found")
+          projectile = projectile.replace(process_marker, process_insert, 1)
+
+          beacon_pattern = r'(?m)^(?P<indent>[ \t]+)var tw := create_tween\(\)\.set_loops\(\)\n(?P=indent)tw\.tween_property\(ring, "rotation:y", TAU, 7\.0\)(?:\.as_relative\(\))?'
+          showcase, beacon_count = re.subn(beacon_pattern, lambda m: m.group("indent") + '_rotation_animations.append({"node": ring, "speed": TAU / 7.0})', showcase, count=1)
+          if beacon_count != 1:
+              raise SystemExit("Map beacon infinite tween not found in supported source format")
+          halo_pattern = r'(?m)^(?P<indent>[ \t]+)var tw := create_tween\(\)\.set_loops\(\)\n(?P=indent)tw\.tween_property\(halo, "rotation:y", TAU, 8\.0 \+ float\(i\) \* 2\.0\)(?:\.as_relative\(\))?'
+          showcase, halo_count = re.subn(halo_pattern, lambda m: m.group("indent") + '_rotation_animations.append({"node": halo, "speed": TAU / (8.0 + float(i) * 2.0)})', showcase, count=1)
+          if halo_count != 1:
+              raise SystemExit("Gravity reactor infinite tween not found in supported source format")
+          if "var _rotation_animations: Array[Dictionary] = []" not in showcase:
+              map_marker = "var _map_index := -1"
+              if showcase.count(map_marker) != 1:
+                  raise SystemExit("Combat showcase map state marker missing")
+              showcase = showcase.replace(map_marker, map_marker + nl + "var _rotation_animations: Array[Dictionary] = []", 1)
+          if "_update_rotation_animations(delta)" not in showcase:
+              process_update = tab + "_update_projectiles()"
+              if showcase.count(process_update) != 1:
+                  raise SystemExit("Combat showcase process update marker ambiguous")
+              showcase = showcase.replace(process_update, process_update + nl + tab + "_update_rotation_animations(delta)", 1)
+          if "func _update_rotation_animations(delta: float) -> void:" not in showcase:
+              process_func_marker = "func _on_node_added(node: Node) -> void:"
+              rotation_method = nl.join([
+                  "func _update_rotation_animations(delta: float) -> void:",
+                  tab + "for index in range(_rotation_animations.size() - 1, -1, -1):",
+                  tab * 2 + "var item: Dictionary = _rotation_animations[index]",
+                  tab * 2 + 'var node: Node3D = item.get("node") as Node3D',
+                  tab * 2 + "if not is_instance_valid(node):",
+                  tab * 3 + "_rotation_animations.remove_at(index)",
+                  tab * 3 + "continue",
+                  tab * 2 + 'node.rotation.y = fposmod(node.rotation.y + float(item.get("speed", 0.0)) * delta, TAU)'
+              ]) + nl + nl
+              if showcase.count(process_func_marker) != 1:
+                  raise SystemExit("Combat showcase process insertion marker missing")
+              showcase = showcase.replace(process_func_marker, rotation_method + process_func_marker, 1)
+
+          if "create_tween().set_loops()" in projectile or "create_tween().set_loops()" in showcase:
+              raise SystemExit("Infinite cosmetic tween loops remain in projectile/map scripts")
+          if "spin_ring.rotation.z = fposmod" not in projectile or "_update_rotation_animations(delta)" not in showcase:
+              raise SystemExit("Delta-driven cosmetic rotation update was not fully installed")
+
+          unit_path.write_text(unit, encoding="utf-8")
+          showcase_path.write_text(showcase, encoding="utf-8")
+          projectile_path.write_text(projectile, encoding="utf-8")
+
+          smoke = smoke_path.read_text(encoding="utf-8")
+          old_check = '"unit collision and impact response remain configured": \'collision_mask = 3\' in unit and \'func apply_impact(\' in unit and \'impact_velocity\' in unit,'
+          extra_checks = [
+              '    "imported model fitting is safe before tree entry": \'_relative_transform_from(model, mesh_instance)\' in unit and \'model.global_transform.affine_inverse()\' not in unit,',
+              '    "imported and ragdoll visuals strip unconstrained physical bones": \'strip_unconstrained_physics_bones(model)\' in unit and \'PhysicalBoneSimulator3D\' in unit and \'strip_unconstrained_physics_bones", mesh_copy)\' in showcase,',
+              '    "projectile event registration is synchronous": \'call_deferred("_register_node", node)\' not in showcase and \'_register_node(node)\' in showcase,',
+              '    "cosmetic rotation is delta-driven without infinite tweens": \'spin_ring.rotation.z = fposmod\' in projectile and \'_rotation_animations.append({"node": ring, "speed": TAU / 7.0})\' in showcase and \'_rotation_animations.append({"node": halo, "speed": TAU / (8.0 + float(i) * 2.0)})\' in showcase and \'create_tween().set_loops()\' not in showcase and \'create_tween().set_loops()\' not in projectile,'
+          ]
+          if smoke.count(old_check) != 1:
+              raise SystemExit("Expected source smoke collision/impact assertion was not found")
+          smoke = smoke.replace(old_check, old_check + nl + nl.join(extra_checks), 1)
+          smoke_path.write_text(smoke, encoding="utf-8")
+          print("PASS - safe imported transforms, ragdoll bone stripping, synchronous projectile registration, and delta-driven cosmetic rotation")
+          PY
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+
+      - name: Fetch CC0 models, distinct unit weapons and large-theater scenery
+        shell: bash
+        run: |
+          set -euo pipefail
           cp THIRD_PARTY_NOTICES.md "$PROJECT_DIR/THIRD_PARTY_NOTICES.md"
+          mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/shooter-library" "$PROJECT_DIR/assets/models/quaternius-runtime"
+          cp tools/fetch_open_assets.sh "$PROJECT_DIR/tools/fetch_open_assets.sh"
           cp assets/models/kenney-spacekit/README_SOURCE.md "$PROJECT_DIR/assets/models/kenney-spacekit/README_SOURCE.md"
-          cp assets/models/quaternius-library/README_SOURCE.md "$PROJECT_DIR/assets/models/quaternius-library/README_SOURCE.md"
           bash "$PROJECT_DIR/tools/fetch_open_assets.sh"
-          test "$(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)" -ge 150
-          test "$(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)" -ge 1500
-          test "$(du -sb "$PROJECT_DIR/assets/models/quaternius-library" | cut -f1)" -ge 180000000
-          echo "Kenney models: $(find "$PROJECT_DIR/assets/models/kenney-spacekit" -maxdepth 1 -name '*.glb' | wc -l)"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
           python3 "$PROJECT_DIR/tests/model_asset_smoke.py"
-          echo "Quaternius source models: $(find "$PROJECT_DIR/assets/models/quaternius-library" -type f -iname '*.glb' | wc -l)"
-          # Keep the four uncompressed Animated Mech Pack models in the Godot project.
-          # The broader showcase library uses KHR_draco_mesh_compression, which Godot's
-          # stock glTF importer does not support without an extra extension plugin.
-          find "$PROJECT_DIR/assets/models/quaternius-library" -mindepth 1 -maxdepth 1 ! -name 'mech_pack' ! -name 'README_SOURCE.md' -exec rm -rf {} +
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/George.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Leela.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Mike.glb"
-          test -s "$PROJECT_DIR/assets/models/quaternius-library/mech_pack/Stan.glb"
+          echo "Imported-art source bundle: $(find "$PROJECT_DIR/assets/models" -type f -iname '*.glb' | wc -l) GLBs"
           du -sh "$PROJECT_DIR/assets/models"
 
       - name: Package source snapshot for gameplay fixes
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.7.1-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.9.0-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
-            --exclude='./assets/models/kenney-spacekit/*.glb' \
-            --exclude='./assets/models/quaternius-library/*.glb' \
+            --exclude='./assets/models/kenney-spacekit' \
+            --exclude='./assets/models/shooter-library' \
+            --exclude='./assets/models/quaternius-runtime' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.7.1-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.9.0-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.7.1-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.7.1-source.tar.xz
+          name: STARFRONT-v0.9.0-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.9.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -258,16 +599,20 @@ jobs:
             exit 1
           fi
           grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.7.1-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          if grep -Eq 'Infinite loop detected|Error calling deferred method:.*_register_node' "$RUNNER_TEMP/godot-gameplay-smoke.log" "$RUNNER_TEMP/godot-combat-showcase.log"; then
+            echo "Godot runtime emitted a cosmetic tween or deferred registration error."
+            exit 1
+          fi
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.9.0-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.7.1-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.9.0-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.7.1-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.7.1-debug.apk
+          name: STARFRONT-v0.9.0-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.9.0-debug.apk
           if-no-files-found: error
