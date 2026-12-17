@@ -209,15 +209,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp THIRD_PARTY_NOTICES.md "$PROJECT_DIR/THIRD_PARTY_NOTICES.md"
           base64 --decode patches/v090_assets.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v090_assets.patch"
-          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_assets.patch"
+          patch --batch --forward --fuzz=1 --exclude=THIRD_PARTY_NOTICES.md -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_assets.patch"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
 
       - name: Fetch CC0 models, distinct unit weapons and large-theater scenery
         shell: bash
         run: |
           set -euo pipefail
+          cp THIRD_PARTY_NOTICES.md "$PROJECT_DIR/THIRD_PARTY_NOTICES.md"
           mkdir -p "$PROJECT_DIR/tools" "$PROJECT_DIR/assets/models/kenney-spacekit" "$PROJECT_DIR/assets/models/shooter-library" "$PROJECT_DIR/assets/models/quaternius-runtime"
           cp tools/fetch_open_assets.sh "$PROJECT_DIR/tools/fetch_open_assets.sh"
           cp assets/models/kenney-spacekit/README_SOURCE.md "$PROJECT_DIR/assets/models/kenney-spacekit/README_SOURCE.md"
