@@ -175,8 +175,8 @@ jobs:
           import sys
           path = Path(sys.argv[1])
           source = path.read_text(encoding="utf-8")
-          old = '\\t\\t\\t_flash(finish + offset, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)'
-          new = '\\t\\t\\t_flash(finish, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)'
+          old = chr(9) * 3 + "_flash(finish + offset, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)"
+          new = chr(9) * 3 + "_flash(finish, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)"
           if old not in source:
               raise SystemExit("Expected out-of-scope bomber offset expression was not found")
           path.write_text(source.replace(old, new, 1), encoding="utf-8")
