@@ -413,46 +413,38 @@ jobs:
           if projectile.count(old_vars) != 1:
               raise SystemExit("Projectile flight clock declaration is ambiguous")
           projectile = projectile.replace(old_vars, new_vars, 1)
-          old_spin_block = (
-              "        var spin := create_tween().set_loops()" + nl
-              + '        spin.tween_property(ring, "rotation:z", TAU, 0.55 if source_kind == "SINGULARITY" else 0.9).as_relative()' 
-          )
-          new_spin_block = (
-              "        spin_ring = ring" + nl
-              + "        spin_speed = TAU / (0.55 if source_kind == "SINGULARITY" else 0.9)"
-          )
+          old_spin_block = nl.join([
+              "        var spin := create_tween().set_loops()",
+              '        spin.tween_property(ring, "rotation:z", TAU, 0.55 if source_kind == "SINGULARITY" else 0.9).as_relative()'
+          ])
+          new_spin_block = nl.join([
+              "        spin_ring = ring",
+              '        spin_speed = TAU / (0.55 if source_kind == "SINGULARITY" else 0.9)'
+          ])
           if projectile.count(old_spin_block) != 1:
               raise SystemExit("Projectile ring loop tween not found")
           projectile = projectile.replace(old_spin_block, new_spin_block, 1)
-          process_marker = "func _process(delta: float) -> void:" + nl + "    lifetime -= delta"
-          process_insert = (
-              "func _process(delta: float) -> void:" + nl
-              + "    if is_instance_valid(spin_ring):" + nl
-              + "        spin_ring.rotation.z = fposmod(spin_ring.rotation.z + spin_speed * delta, TAU)" + nl
-              + "    lifetime -= delta"
-          )
+          process_marker = nl.join(["func _process(delta: float) -> void:", "    lifetime -= delta"])
+          process_insert = nl.join([
+              "func _process(delta: float) -> void:",
+              "    if is_instance_valid(spin_ring):",
+              "        spin_ring.rotation.z = fposmod(spin_ring.rotation.z + spin_speed * delta, TAU)",
+              "    lifetime -= delta"
+          ])
           if projectile.count(process_marker) != 1:
               raise SystemExit("Projectile process marker not found")
           projectile = projectile.replace(process_marker, process_insert, 1)
 
-          old_beacon = (
-              "    var tw := create_tween().set_loops()" + nl
-              + '    tw.tween_property(ring, "rotation:y", TAU, 7.0).as_relative()'
-          )
+          old_beacon = nl.join(["    var tw := create_tween().set_loops()", '    tw.tween_property(ring, "rotation:y", TAU, 7.0).as_relative()'])
           new_beacon = '    _rotation_animations.append({"node": ring, "speed": TAU / 7.0})'
           if showcase.count(old_beacon) != 1:
               raise SystemExit("Map beacon infinite tween not found")
           showcase = showcase.replace(old_beacon, new_beacon, 1)
-
-          old_halo = (
-              "        var tw := create_tween().set_loops()" + nl
-              + '        tw.tween_property(halo, "rotation:y", TAU, 8.0 + float(i) * 2.0).as_relative()'
-          )
+          old_halo = nl.join(["        var tw := create_tween().set_loops()", '        tw.tween_property(halo, "rotation:y", TAU, 8.0 + float(i) * 2.0).as_relative()'])
           new_halo = '        _rotation_animations.append({"node": halo, "speed": TAU / (8.0 + float(i) * 2.0)})'
           if showcase.count(old_halo) != 1:
               raise SystemExit("Gravity reactor infinite tween not found")
           showcase = showcase.replace(old_halo, new_halo, 1)
-
           if "var _rotation_animations: Array[Dictionary] = []" not in showcase:
               map_marker = "var _map_index := -1"
               if showcase.count(map_marker) != 1:
