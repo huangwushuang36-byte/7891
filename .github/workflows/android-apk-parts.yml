@@ -443,22 +443,22 @@ jobs:
                   raise SystemExit("Combat showcase map state marker missing")
               showcase = showcase.replace(map_marker, map_marker + nl + "var _rotation_animations: Array[Dictionary] = []", 1)
           if "_update_rotation_animations(delta)" not in showcase:
-              process_update = "    _update_projectiles()"
+          process_update = tab + "_update_projectiles()"
               if showcase.count(process_update) != 1:
                   raise SystemExit("Combat showcase process update marker ambiguous")
               showcase = showcase.replace(process_update, process_update + nl + "    _update_rotation_animations(delta)", 1)
           if "func _update_rotation_animations(delta: float) -> void:" not in showcase:
               process_func_marker = "func _on_node_added(node: Node) -> void:"
-              rotation_method = (
-                  "func _update_rotation_animations(delta: float) -> void:" + nl
-                  + "    for index in range(_rotation_animations.size() - 1, -1, -1):" + nl
-                  + "        var item: Dictionary = _rotation_animations[index]" + nl
-                  + '        var node: Node3D = item.get("node") as Node3D' + nl
-                  + "        if not is_instance_valid(node):" + nl
-                  + "            _rotation_animations.remove_at(index)" + nl
-                  + "            continue" + nl
-                  + '        node.rotation.y = fposmod(node.rotation.y + float(item.get("speed", 0.0)) * delta, TAU)' + nl + nl
-              )
+              rotation_method = nl.join([
+                  "func _update_rotation_animations(delta: float) -> void:",
+                  tab + "for index in range(_rotation_animations.size() - 1, -1, -1):",
+                  tab * 2 + "var item: Dictionary = _rotation_animations[index]",
+                  tab * 2 + 'var node: Node3D = item.get("node") as Node3D',
+                  tab * 2 + "if not is_instance_valid(node):",
+                  tab * 3 + "_rotation_animations.remove_at(index)",
+                  tab * 3 + "continue",
+                  tab * 2 + 'node.rotation.y = fposmod(node.rotation.y + float(item.get("speed", 0.0)) * delta, TAU)'
+              ]) + nl + nl
               if showcase.count(process_func_marker) != 1:
                   raise SystemExit("Combat showcase process insertion marker missing")
               showcase = showcase.replace(process_func_marker, rotation_method + process_func_marker, 1)
