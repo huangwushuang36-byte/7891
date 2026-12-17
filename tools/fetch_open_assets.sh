@@ -133,6 +133,7 @@ if [[ "$(wc -c < "$LIB_DEST/weapons/Textures/colormap.png")" -lt 1024 ]]; then
   exit 1
 fi
 
+LIB_COUNT="$(find "$LIB_DEST" -type f -iname '*.glb' | wc -l | tr -d ' ')"
 echo "Selected Shooter Asset Library: $LIB_COUNT GLBs."
 
 # Three distinct animated Quaternius mech bodies; Haodongshen is a bespoke chassis, not a mech kitbash.
