@@ -23,8 +23,8 @@ if [[ "$KENNEY_COUNT" -lt 150 ]]; then
 fi
 echo "Kenney Space Kit: $KENNEY_COUNT GLBs."
 
-# Selective 3,309-asset CC0 library. Pull only the 32 distinct unit bodies, 32 distinct
-# weapons, and actual scenery pieces used by the seven large battle theaters.
+# Selective CC0 bundle. Pull only the active machine/vehicle roster bodies, nine weapons,
+# and actual scenery pieces used by the seven large battle theaters.
 LIB_DEST="$ROOT/assets/models/shooter-library"
 mkdir -p "$LIB_DEST"
 ATTR_URL="https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main"
@@ -41,11 +41,11 @@ if not models or not weapons:
 paths = set(re.findall(r'"path": "res://assets/models/shooter-library/([^\"]+\.glb)"', models.group(1)))
 weapon_names = set(re.findall(r'"[A-Z_]+": "([^\"]+\.glb)"', weapons.group(1)))
 paths.update("weapons/" + name for name in weapon_names)
-if len(paths.intersection(set(re.findall(r'"path": "res://assets/models/shooter-library/([^\"]+\.glb)"', models.group(1))))) != 29:
-    # Three mech archetypes are sourced from the separate animated mech pack.
-    raise SystemExit("Expected 29 unique Shooter Asset Library unit bodies")
-if len(weapon_names) != 32:
-    raise SystemExit(f"Expected 32 unique weapons, got {len(weapon_names)}")
+body_paths = set(re.findall(r'"path": "res://assets/models/shooter-library/([^\"]+\.glb)"', models.group(1)))
+if len(body_paths) != 5:
+    raise SystemExit(f"Expected 5 curated Shooter Asset Library bodies, got {len(body_paths)}")
+if len(weapon_names) != 9:
+    raise SystemExit(f"Expected 9 curated unit weapons, got {len(weapon_names)}")
 # Actual GLB scenery from the CC0 library, each file is used in the theater generator.
 scenery = {
   "buildings": [
@@ -94,14 +94,13 @@ done < "$TMP/catalog_paths.txt"
 LIB_COUNT="$(find "$LIB_DEST" -type f -iname '*.glb' | wc -l | tr -d ' ')"
 echo "Selected Shooter Asset Library: $LIB_COUNT GLBs."
 
-# Only the four animated Quaternius mechs required by Haodongshen fusion; do not pull
-# the previous 1,545-model / 190 MB library or its Draco-only showcase props.
+# Three distinct animated Quaternius mech bodies; Haodongshen is a bespoke chassis, not a mech kitbash.
 MECH_DEST="$ROOT/assets/models/quaternius-runtime/mech_pack"
-if [[ ! -s "$MECH_DEST/George.glb" || ! -s "$MECH_DEST/Leela.glb" || ! -s "$MECH_DEST/Mike.glb" || ! -s "$MECH_DEST/Stan.glb" ]]; then
+if [[ ! -s "$MECH_DEST/George.glb" || ! -s "$MECH_DEST/Leela.glb" || ! -s "$MECH_DEST/Mike.glb" ]]; then
   git clone --depth 1 --filter=blob:none --sparse https://github.com/trebeljahr/quaternius-showcase.git "$TMP/quaternius"
   git -C "$TMP/quaternius" sparse-checkout set public/glb/mech_pack
   mkdir -p "$MECH_DEST"
-  for model in George Leela Mike Stan; do
+  for model in George Leela Mike; do
     cp "$TMP/quaternius/public/glb/mech_pack/$model.glb" "$MECH_DEST/$model.glb"
     test -s "$MECH_DEST/$model.glb"
   done
@@ -113,8 +112,8 @@ cat > "$ROOT/assets/models/README_ASSET_BUNDLE.md" <<'EOF'
 # STARFRONT model bundle
 
 - Kenney Space Kit: 150+ GLB environment/space assets, CC0 1.0.
-- Shooter Asset Library: selectively downloaded 32 distinct unit body models, 32 distinct weapon models and theater scenery models. Its upstream attribution file identifies the included Kenney and Quaternius model sources as CC0 1.0.
-- Quaternius Animated Mech Pack: George, Leela, Mike and Stan GLBs for the Haodongshen fusion model; CC0 as described in the upstream Quaternius license inventory.
+- Shooter Asset Library: five active unit-body models, nine distinct weapon models and theater scenery models. Its upstream attribution file identifies the included Kenney and Quaternius model sources as CC0 1.0.
+- Quaternius Animated Mech Pack: three distinct mech bodies (George, Leela and Mike); CC0 as described in the upstream Quaternius license inventory. Haodongshen is a bespoke STARFRONT chassis.
 
 The full 3,309-model library and unused Quaternius showcase files are not copied into the APK.
 EOF
