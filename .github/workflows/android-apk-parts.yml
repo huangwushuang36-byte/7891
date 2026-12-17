@@ -345,22 +345,22 @@ jobs:
               raise SystemExit("Expected one out-of-tree global transform in imported model fitter")
           unit = unit.replace(old_transform, new_transform, 1)
           fit_marker = "func _fit_imported_model(model: Node3D, target_extent: float) -> void:" + nl
-          helper = (
-              "func _relative_transform_from(root_node: Node3D, target_node: Node3D) -> Transform3D:" + nl
-              "    var chain: Array[Transform3D] = []" + nl
-              "    var cursor: Node = target_node" + nl
-              "    while cursor != root_node:" + nl
-              "        if not (cursor is Node3D):" + nl
-              "            return Transform3D.IDENTITY" + nl
-              "        chain.push_front((cursor as Node3D).transform)" + nl
-              "        cursor = cursor.get_parent()" + nl
-              "        if cursor == null:" + nl
-              "            return Transform3D.IDENTITY" + nl
-              "    var result: Transform3D = Transform3D.IDENTITY" + nl
-              "    for local_transform in chain:" + nl
-              "        result = result * local_transform" + nl
-              "    return result" + nl + nl
-          )
+          helper = nl.join([
+              "func _relative_transform_from(root_node: Node3D, target_node: Node3D) -> Transform3D:",
+              "    var chain: Array[Transform3D] = []",
+              "    var cursor: Node = target_node",
+              "    while cursor != root_node:",
+              "        if not (cursor is Node3D):",
+              "            return Transform3D.IDENTITY",
+              "        chain.push_front((cursor as Node3D).transform)",
+              "        cursor = cursor.get_parent()",
+              "        if cursor == null:",
+              "            return Transform3D.IDENTITY",
+              "    var result: Transform3D = Transform3D.IDENTITY",
+              "    for local_transform in chain:",
+              "        result = result * local_transform",
+              "    return result",
+          ]) + nl + nl
           if fit_marker not in unit:
               raise SystemExit("Imported model fitter declaration missing")
           unit = unit.replace(fit_marker, helper + fit_marker, 1)
@@ -368,21 +368,21 @@ jobs:
           if unit.count(unique_marker) != 1:
               raise SystemExit("Imported model instantiation block is ambiguous")
           unit = unit.replace(unique_marker, unique_marker + "    strip_unconstrained_physics_bones(model)" + nl, 1)
-          bone_helper = (
-              "func strip_unconstrained_physics_bones(root_node: Node) -> void:" + nl
-              "    var simulators: Array = root_node.find_children(\"*\", \"PhysicalBoneSimulator3D\", true, false)" + nl
-              "    for simulator in simulators:" + nl
-              "        var parent: Node = simulator.get_parent()" + nl
-              "        if parent != null:" + nl
-              "            parent.remove_child(simulator)" + nl
-              "        simulator.free()" + nl
-              "    var physical_bones: Array = root_node.find_children(\"*\", \"PhysicalBone3D\", true, false)" + nl
-              "    for physical_bone in physical_bones:" + nl
-              "        var parent: Node = physical_bone.get_parent()" + nl
-              "        if parent != null:" + nl
-              "            parent.remove_child(physical_bone)" + nl
-              "        physical_bone.free()" + nl + nl
-          )
+          bone_helper = nl.join([
+              "func strip_unconstrained_physics_bones(root_node: Node) -> void:",
+              '    var simulators: Array = root_node.find_children("*", "PhysicalBoneSimulator3D", true, false)',
+              "    for simulator in simulators:",
+              "        var parent: Node = simulator.get_parent()",
+              "        if parent != null:",
+              "            parent.remove_child(simulator)",
+              "        simulator.free()",
+              '    var physical_bones: Array = root_node.find_children("*", "PhysicalBone3D", true, false)',
+              "    for physical_bone in physical_bones:",
+              "        var parent: Node = physical_bone.get_parent()",
+              "        if parent != null:",
+              "            parent.remove_child(physical_bone)",
+              "        physical_bone.free()",
+          ]) + nl + nl
           before_fit = unit.index("func _relative_transform_from")
           unit = unit[:before_fit] + bone_helper + unit[before_fit:]
           unit_path.write_text(unit, encoding="utf-8")
