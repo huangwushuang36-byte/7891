@@ -299,62 +299,62 @@ jobs:
           if unit.count(old_transform) != 1:
               raise SystemExit("Expected one out-of-tree global transform in imported model fitter")
           unit = unit.replace(old_transform, new_transform, 1)
-          fit_marker = "func _fit_imported_model(model: Node3D, target_extent: float) -> void:\\n"
+          fit_marker = "func _fit_imported_model(model: Node3D, target_extent: float) -> void:\n"
           helper = (
-              "func _relative_transform_from(root_node: Node3D, target_node: Node3D) -> Transform3D:\\n"
-              "    var chain: Array[Transform3D] = []\\n"
-              "    var cursor: Node = target_node\\n"
-              "    while cursor != root_node:\\n"
-              "        if not (cursor is Node3D):\\n"
-              "            return Transform3D.IDENTITY\\n"
-              "        chain.push_front((cursor as Node3D).transform)\\n"
-              "        cursor = cursor.get_parent()\\n"
-              "        if cursor == null:\\n"
-              "            return Transform3D.IDENTITY\\n"
-              "    var result: Transform3D = Transform3D.IDENTITY\\n"
-              "    for local_transform in chain:\\n"
-              "        result = result * local_transform\\n"
-              "    return result\\n\\n"
+              "func _relative_transform_from(root_node: Node3D, target_node: Node3D) -> Transform3D:\n"
+              "    var chain: Array[Transform3D] = []\n"
+              "    var cursor: Node = target_node\n"
+              "    while cursor != root_node:\n"
+              "        if not (cursor is Node3D):\n"
+              "            return Transform3D.IDENTITY\n"
+              "        chain.push_front((cursor as Node3D).transform)\n"
+              "        cursor = cursor.get_parent()\n"
+              "        if cursor == null:\n"
+              "            return Transform3D.IDENTITY\n"
+              "    var result: Transform3D = Transform3D.IDENTITY\n"
+              "    for local_transform in chain:\n"
+              "        result = result * local_transform\n"
+              "    return result\n\n"
           )
           if fit_marker not in unit:
               raise SystemExit("Imported model fitter declaration missing")
           unit = unit.replace(fit_marker, helper + fit_marker, 1)
-          unique_marker = "    var model := packed.instantiate() as Node3D\\n    if model == null:\\n        return\\n"
-          unique_insert = unique_marker + "    strip_unconstrained_physics_bones(model)\\n"
+          unique_marker = "    var model := packed.instantiate() as Node3D\n    if model == null:\n        return\n"
+          unique_insert = unique_marker + "    strip_unconstrained_physics_bones(model)\n"
           if unit.count(unique_marker) != 1:
               raise SystemExit("Imported model instantiation block is ambiguous")
           unit = unit.replace(unique_marker, unique_insert, 1)
           bone_helper = (
-              "func strip_unconstrained_physics_bones(root_node: Node) -> void:\\n"
-              "    var simulators: Array = root_node.find_children(\\"*\\", \\"PhysicalBoneSimulator3D\\", true, false)\\n"
-              "    for simulator in simulators:\\n"
-              "        var parent: Node = simulator.get_parent()\\n"
-              "        if parent != null:\\n"
-              "            parent.remove_child(simulator)\\n"
-              "        simulator.free()\\n"
-              "    var physical_bones: Array = root_node.find_children(\\"*\\", \\"PhysicalBone3D\\", true, false)\\n"
-              "    for physical_bone in physical_bones:\\n"
-              "        var parent: Node = physical_bone.get_parent()\\n"
-              "        if parent != null:\\n"
-              "            parent.remove_child(physical_bone)\\n"
-              "        physical_bone.free()\\n\\n"
+              "func strip_unconstrained_physics_bones(root_node: Node) -> void:\n"
+              "    var simulators: Array = root_node.find_children(\"*\", \"PhysicalBoneSimulator3D\", true, false)\n"
+              "    for simulator in simulators:\n"
+              "        var parent: Node = simulator.get_parent()\n"
+              "        if parent != null:\n"
+              "            parent.remove_child(simulator)\n"
+              "        simulator.free()\n"
+              "    var physical_bones: Array = root_node.find_children(\"*\", \"PhysicalBone3D\", true, false)\n"
+              "    for physical_bone in physical_bones:\n"
+              "        var parent: Node = physical_bone.get_parent()\n"
+              "        if parent != null:\n"
+              "            parent.remove_child(physical_bone)\n"
+              "        physical_bone.free()\n\n"
           )
           before_fit = unit.index("func _relative_transform_from")
           unit = unit[:before_fit] + bone_helper + unit[before_fit:]
           unit_path.write_text(unit, encoding="utf-8")
           showcase = showcase_path.read_text(encoding="utf-8")
-          copy_marker = "    var mesh_copy := visual.duplicate() as Node3D\\n    if mesh_copy == null:\\n        ragdoll.queue_free()\\n        return\\n"
-          copy_insert = copy_marker + "    if unit.has_method(\\"strip_unconstrained_physics_bones\\"):\\n        unit.call(\\"strip_unconstrained_physics_bones\\", mesh_copy)\\n"
+          copy_marker = "    var mesh_copy := visual.duplicate() as Node3D\n    if mesh_copy == null:\n        ragdoll.queue_free()\n        return\n"
+          copy_insert = copy_marker + "    if unit.has_method(\"strip_unconstrained_physics_bones\"):\n        unit.call(\"strip_unconstrained_physics_bones\", mesh_copy)\n"
           if showcase.count(copy_marker) != 1:
               raise SystemExit("Ragdoll visual duplication block is ambiguous")
           showcase = showcase.replace(copy_marker, copy_insert, 1)
           showcase_path.write_text(showcase, encoding="utf-8")
           smoke = smoke_path.read_text(encoding="utf-8")
-          smoke = smoke.replace(
-              '"units have size-aware mutual collision capsules": \'collision_mask = 3\' in unit and \'func apply_impact(\' in unit and \'impact_velocity\' in unit,',
-              '"units have size-aware mutual collision capsules": \'collision_mask = 3\' in unit and \'func apply_impact(\' in unit and \'impact_velocity\' in unit,\\n    "imported model fitting is safe before tree entry": \'_relative_transform_from(model, mesh_instance)\' in unit and \'model.global_transform.affine_inverse()\' not in unit,\\n    "imported and ragdoll visuals strip unconstrained physical bones": \'strip_unconstrained_physics_bones(model)\' in unit and \'PhysicalBoneSimulator3D\' in unit and \'strip_unconstrained_physics_bones\\", mesh_copy)\' in showcase,'
-          )
-          smoke_path.write_text(smoke, encoding="utf-8")
+          old_check = '"units have size-aware mutual collision capsules": \'collision_mask = 3\' in unit and \'func apply_impact(\' in unit and \'impact_velocity\' in unit,'
+          new_check = old_check + '\n    "imported model fitting is safe before tree entry": \'_relative_transform_from(model, mesh_instance)\' in unit and \'model.global_transform.affine_inverse()\' not in unit,\n    "imported and ragdoll visuals strip unconstrained physical bones": \'strip_unconstrained_physics_bones(model)\' in unit and \'PhysicalBoneSimulator3D\' in unit and \'strip_unconstrained_physics_bones", mesh_copy)\' in showcase,'
+          if smoke.count(old_check) != 1:
+              raise SystemExit("Expected source smoke ragdoll integrity check was not found")
+          smoke_path.write_text(smoke.replace(old_check, new_check, 1), encoding="utf-8")
           print("PASS - out-of-tree model transforms are local and imported physical-bone simulators are stripped")
           PY
           grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
