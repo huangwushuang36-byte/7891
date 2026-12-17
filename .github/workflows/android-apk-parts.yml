@@ -163,6 +163,18 @@ jobs:
           grep -Fq 'var relative: Vector3' "$PROJECT_DIR/scripts/main.gd"
           grep -Fq 'var rel_boss: Vector3' "$PROJECT_DIR/scripts/main.gd"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+
+      - name: Apply v0.8.2 Godot 4.8 fix and TABS-style impact physics
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode patches/v082_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v082_core.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v082_core.patch"
+          grep -q 'config/version="0.8.2"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'relative_transform * mesh_instance.get_aabb()' "$PROJECT_DIR/scripts/unit.gd"
+          grep -Fq 'collision_mask = 3' "$PROJECT_DIR/scripts/unit.gd"
+          grep -Fq 'func apply_impact(' "$PROJECT_DIR/scripts/unit.gd"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
       - name: Fetch CC0 models, distinct unit weapons and large-theater scenery
         shell: bash
         run: |
@@ -181,20 +193,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -cJf "$RUNNER_TEMP/starfront-v0.8.1-source.tar.xz" \
+          tar -cJf "$RUNNER_TEMP/starfront-v0.8.2-source.tar.xz" \
             --exclude='./.godot' \
             --exclude='./build' \
             --exclude='./assets/models/kenney-spacekit' \
             --exclude='./assets/models/shooter-library' \
             --exclude='./assets/models/quaternius-runtime' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.8.1-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.8.2-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.8.1-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.8.1-source.tar.xz
+          name: STARFRONT-v0.8.2-source-snapshot
+          path: ${{ runner.temp }}/starfront-v0.8.2-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -274,16 +286,16 @@ jobs:
             exit 1
           fi
           grep -q 'RUNTIME PASS:' "$RUNNER_TEMP/godot-gameplay-smoke.log"
-          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.8.1-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          "$GODOT" --headless --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/STARFRONT-v0.8.2-debug.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' "$RUNNER_TEMP/godot-export.log"; then
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.8.1-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.8.2-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STARFRONT-v0.8.1-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.8.1-debug.apk
+          name: STARFRONT-v0.8.2-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.8.2-debug.apk
           if-no-files-found: error
