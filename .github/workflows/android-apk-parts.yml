@@ -429,11 +429,11 @@ jobs:
               raise SystemExit("Projectile process marker not found")
           projectile = projectile.replace(process_marker, process_insert, 1)
 
-          beacon_pattern = r'(?m)^(?P<indent>[ \\t]+)var tw := create_tween\\(\\)\\.set_loops\\(\\)\\n(?P=indent)tw\\.tween_property\\(ring, "rotation:y", TAU, 7\\.0\\)(?:\\.as_relative\\(\\))?'
+          beacon_pattern = r'(?m)^(?P<indent>[ \t]+)var tw := create_tween\(\)\.set_loops\(\)\n(?P=indent)tw\.tween_property\(ring, "rotation:y", TAU, 7\.0\)(?:\.as_relative\(\))?'
           showcase, beacon_count = re.subn(beacon_pattern, lambda m: m.group("indent") + '_rotation_animations.append({"node": ring, "speed": TAU / 7.0})', showcase, count=1)
           if beacon_count != 1:
               raise SystemExit("Map beacon infinite tween not found in supported source format")
-          halo_pattern = r'(?m)^(?P<indent>[ \\t]+)var tw := create_tween\\(\\)\\.set_loops\\(\\)\\n(?P=indent)tw\\.tween_property\\(halo, "rotation:y", TAU, 8\\.0 \\+ float\\(i\\) \\* 2\\.0\\)(?:\\.as_relative\\(\\))?'
+          halo_pattern = r'(?m)^(?P<indent>[ \t]+)var tw := create_tween\(\)\.set_loops\(\)\n(?P=indent)tw\.tween_property\(halo, "rotation:y", TAU, 8\.0 \+ float\(i\) \* 2\.0\)(?:\.as_relative\(\))?'
           showcase, halo_count = re.subn(halo_pattern, lambda m: m.group("indent") + '_rotation_animations.append({"node": halo, "speed": TAU / (8.0 + float(i) * 2.0)})', showcase, count=1)
           if halo_count != 1:
               raise SystemExit("Gravity reactor infinite tween not found in supported source format")
