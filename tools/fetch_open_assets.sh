@@ -160,4 +160,4 @@ cat > "$ROOT/assets/models/README_ASSET_BUNDLE.md" <<'EOF'
 The full 3,309-model library and unused Quaternius showcase files are not copied into the APK.
 EOF
 
-echo "Asset bundle ready: $(find "$ROOT/assets/models" -type f -iname '*.glb' | wc -l | tr -d ' ') total GLBs, $(du -sh "$ROOT/assets/models" | cut -f1)."\\t' read -r remote_rel local_rel; do
+echo "Asset bundle ready: $(find "$ROOT/assets/models" -type f -iname '*.glb' | wc -l | tr -d ' ') total GLBs, $(du -sh "$ROOT/assets/models" | cut -f1)."
