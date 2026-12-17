@@ -190,6 +190,17 @@ jobs:
           PY
           grep -Fq '_flash(finish, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)' "$PROJECT_DIR/scripts/combat_showcase.gd"
           grep -Fq 'var targets: Array = _enemy_units_for_team(selected_team)' "$PROJECT_DIR/scripts/main.gd"
+          grep -q 'config/version="0.8.2"' "$PROJECT_DIR/project.godot"
+          grep -Fq 'relative_transform * mesh_instance.get_aabb()' "$PROJECT_DIR/scripts/unit.gd"
+          grep -Fq 'collision_mask = 3' "$PROJECT_DIR/scripts/unit.gd"
+          grep -Fq 'func apply_impact(' "$PROJECT_DIR/scripts/unit.gd"
+          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+      - name: Apply v0.9.0 curated machine sandbox and story rework
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode patches/v090_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v090_core.patch"
+          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_core.patch"
           python3 - "$PROJECT_DIR/scripts/main.gd" <<'PY'
           from pathlib import Path
           import sys
@@ -223,17 +234,6 @@ jobs:
           assert 'var boss_unaffordable: bool' in source, "boss affordability must be explicitly typed"
           print("PASS - curated skill description and boss UI parser regressions")
           PY
-          grep -q 'config/version="0.8.2"' "$PROJECT_DIR/project.godot"
-          grep -Fq 'relative_transform * mesh_instance.get_aabb()' "$PROJECT_DIR/scripts/unit.gd"
-          grep -Fq 'collision_mask = 3' "$PROJECT_DIR/scripts/unit.gd"
-          grep -Fq 'func apply_impact(' "$PROJECT_DIR/scripts/unit.gd"
-          python3 "$PROJECT_DIR/tests/source_smoke_test.py"
-      - name: Apply v0.9.0 curated machine sandbox and story rework
-        shell: bash
-        run: |
-          set -euo pipefail
-          base64 --decode patches/v090_core.patch.xz.b64 | xz -d > "$RUNNER_TEMP/v090_core.patch"
-          patch --batch --forward --fuzz=1 -p1 -d "$PROJECT_DIR" < "$RUNNER_TEMP/v090_core.patch"
           grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
           grep -Fq 'package/unique_name="com.starfront.sandbox.v090"' "$PROJECT_DIR/export_presets.cfg"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
