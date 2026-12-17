@@ -248,13 +248,13 @@ jobs:
             --exclude='./assets/models/shooter-library' \
             --exclude='./assets/models/quaternius-runtime' \
             -C "$PROJECT_DIR" .
-          ls -lh "$RUNNER_TEMP/starfront-v0.8.2-source.tar.xz"
+          ls -lh "$RUNNER_TEMP/starfront-v0.9.0-source.tar.xz"
 
       - name: Upload source snapshot for gameplay fixes
         uses: actions/upload-artifact@v4
         with:
           name: STARFRONT-v0.9.0-source-snapshot
-          path: ${{ runner.temp }}/starfront-v0.8.2-source.tar.xz
+          path: ${{ runner.temp }}/starfront-v0.9.0-source.tar.xz
           if-no-files-found: error
 
       - name: Set up Java 17
@@ -339,11 +339,11 @@ jobs:
             echo "Godot export script error detected."
             exit 1
           fi
-          test -s "$PROJECT_DIR/build/STARFRONT-v0.8.2-debug.apk"
+          test -s "$PROJECT_DIR/build/STARFRONT-v0.9.0-debug.apk"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: STARFRONT-v0.9.0-Android-debug-APK
-          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.8.2-debug.apk
+          path: ${{ env.PROJECT_DIR }}/build/STARFRONT-v0.9.0-debug.apk
           if-no-files-found: error
