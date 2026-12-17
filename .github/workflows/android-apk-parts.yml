@@ -391,6 +391,11 @@ jobs:
           if showcase.count(copy_marker) != 1:
               raise SystemExit("Ragdoll visual duplication block is ambiguous")
           showcase = showcase.replace(copy_marker, copy_insert, 1)
+          tree_marker = tab + "ragdoll.add_child(mesh_copy)" + nl
+          tree_insert = tree_marker + tab + 'if unit.has_method("strip_unconstrained_physics_bones"):' + nl + tab * 2 + 'unit.call("strip_unconstrained_physics_bones", mesh_copy)' + nl
+          if showcase.count(tree_marker) != 1:
+              raise SystemExit("Ragdoll add-child marker is ambiguous")
+          showcase = showcase.replace(tree_marker, tree_insert, 1)
           showcase_path.write_text(showcase, encoding="utf-8")
           smoke = smoke_path.read_text(encoding="utf-8")
           old_check = '"unit collision and impact response remain configured": \'collision_mask = 3\' in unit and \'func apply_impact(\' in unit and \'impact_velocity\' in unit,'
