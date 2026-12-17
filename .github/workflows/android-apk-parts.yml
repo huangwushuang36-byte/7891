@@ -238,6 +238,39 @@ jobs:
           assert 'var boss_unaffordable: bool' in source, "boss affordability must be explicitly typed"
           print("PASS - curated skill description and boss UI parser regressions")
           PY
+          python3 - "$PROJECT_DIR/scripts/combat_showcase.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          old = 'var path := "res://assets/models/shooter-library/" + category + "/" + file_name'
+          new = """var asset_group := category
+          if category == "buildings":
+              if file_name.begins_with("k-city-commercial-"):
+                  asset_group = "city-commercial"
+              elif file_name.begins_with("k-city-industrial-"):
+                  asset_group = "city-industrial"
+              elif file_name.begins_with("k-city-roads-"):
+                  asset_group = "city-roads"
+              elif file_name.begins_with("k-factory-"):
+                  asset_group = "factory"
+          elif category == "sci-fi":
+              asset_group = "modular-space"
+          var path := "res://assets/models/shooter-library/" + asset_group + "/" + file_name"""
+          if source.count(old) != 1:
+              raise SystemExit("Expected one generic shooter prop path resolver")
+          source = source.replace(old, new, 1)
+          if "k-space-gate-complex.glb" in source:
+              source = source.replace("k-space-gate-complex.glb", "k-modular-space-gate.glb")
+          path.write_text(source, encoding="utf-8")
+          verify = path.read_text(encoding="utf-8")
+          for group in ("city-commercial", "city-industrial", "city-roads", "factory", "modular-space"):
+              if group not in verify:
+                  raise SystemExit(f"Map loader missing original Kenney pack mapping: {group}")
+          if "k-space-gate-complex.glb" in verify:
+              raise SystemExit("Map still references the unsupported Space Kit atlas")
+          print("PASS - map props resolve original Kenney kit folders and exact texture atlases")
+          PY
           grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
           grep -Fq 'package/unique_name="com.starfront.sandbox.v090"' "$PROJECT_DIR/export_presets.cfg"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
