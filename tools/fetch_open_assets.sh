@@ -46,7 +46,8 @@ if len(body_paths) != 5:
     raise SystemExit(f"Expected 5 curated Shooter Asset Library bodies, got {len(body_paths)}")
 if len(weapon_names) != 9:
     raise SystemExit(f"Expected 9 curated unit weapons, got {len(weapon_names)}")
-# Actual GLB scenery from the CC0 library, each file is used in the theater generator.
+# Keep Kenney packs in their original folders so each GLB resolves its own
+# relative Textures/colormap.png rather than sharing a mismatched atlas.
 scenery = {
   "buildings": [
     "k-city-commercial-building-a.glb", "k-city-commercial-building-b.glb", "k-city-commercial-building-c.glb",
@@ -73,24 +74,91 @@ scenery = {
     "k-nature-tree-oak.glb"
   ]
 }
+downloads = {(rel, rel) for rel in paths}
 for category, names in scenery.items():
-    paths.update(f"{category}/{name}" for name in names)
-Path(sys.argv[2]).write_text("\n".join(sorted(paths)) + "\n", encoding="utf-8")
-print(f"Selective shooter library manifest: {len(paths)} GLBs")
+    for name in names:
+        if category == "buildings":
+            if name.startswith("k-city-commercial-"):
+                pack = "city-commercial"
+            elif name.startswith("k-city-industrial-"):
+                pack = "city-industrial"
+            elif name.startswith("k-city-roads-"):
+                pack = "city-roads"
+            elif name.startswith("k-factory-"):
+                pack = "factory"
+            else:
+                raise SystemExit(f"Unknown Kenney building asset pack: {name}")
+        elif category == "sci-fi":
+            pack = "space" if name == "k-space-gate-complex.glb" else "modular-space"
+        else:
+            pack = "nature"
+        downloads.add((f"{category}/{name}", f"{pack}/{name}"))
+Path(sys.argv[2]).write_text(
+    "".join(f"{remote}\\t{local}\\n" for remote, local in sorted(downloads)),
+    encoding="utf-8"
+)
+print(f"Selective shooter library manifest: {len(downloads)} GLBs across original texture packs")
 PY
-while IFS= read -r rel; do
-  [[ -n "$rel" ]] || continue
-  mkdir -p "$LIB_DEST/$(dirname "$rel")"
-  out="$LIB_DEST/$rel"
+while IFS=LIB_COUNT="$(find "$LIB_DEST" -type f -iname '*.glb' | wc -l | tr -d ' ')"
+echo "Selected Shooter Asset Library: $LIB_COUNT GLBs."
+
+# Three distinct animated Quaternius mech bodies; Haodongshen is a bespoke chassis, not a mech kitbash.
+MECH_DEST="$ROOT/assets/models/quaternius-runtime/mech_pack"
+if [[ ! -s "$MECH_DEST/George.glb" || ! -s "$MECH_DEST/Leela.glb" || ! -s "$MECH_DEST/Mike.glb" ]]; then
+  git clone --depth 1 --filter=blob:none --sparse https://github.com/trebeljahr/quaternius-showcase.git "$TMP/quaternius"
+  git -C "$TMP/quaternius" sparse-checkout set public/glb/mech_pack
+  mkdir -p "$MECH_DEST"
+  for model in George Leela Mike; do
+    cp "$TMP/quaternius/public/glb/mech_pack/$model.glb" "$MECH_DEST/$model.glb"
+    test -s "$MECH_DEST/$model.glb"
+  done
+  curl -fLsS --retry 3 "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/LICENSES.md" -o "$ROOT/assets/models/quaternius-runtime/LICENSES.md"
+fi
+
+# Third-party record: original library model licenses are CC0 1.0.
+cat > "$ROOT/assets/models/README_ASSET_BUNDLE.md" <<'EOF'
+# STARFRONT model bundle
+
+- Kenney Space Kit: 150+ GLB environment/space assets, CC0 1.0.
+- Shooter Asset Library: five active unit-body models, nine distinct weapon models and selected theater models. Kenney scenery retains per-kit texture atlases. Its upstream attribution file identifies the included Kenney and Quaternius model sources as CC0 1.0.
+- Quaternius Animated Mech Pack: three distinct mech bodies (George, Leela and Mike); CC0 as described in the upstream Quaternius license inventory. Haodongshen is a bespoke STARFRONT chassis.
+
+The full 3,309-model library and unused Quaternius showcase files are not copied into the APK.
+EOF
+
+echo "Asset bundle ready: $(find "$ROOT/assets/models" -type f -iname '*.glb' | wc -l | tr -d ' ') total GLBs, $(du -sh "$ROOT/assets/models" | cut -f1)."\\t' read -r remote_rel local_rel; do
+  [[ -n "$remote_rel" && -n "$local_rel" ]] || continue
+  mkdir -p "$LIB_DEST/$(dirname "$local_rel")"
+  out="$LIB_DEST/$local_rel"
   if [[ ! -s "$out" ]]; then
-    curl -fLsS --retry 3 "$ATTR_URL/assets/$rel" -o "$out"
+    curl -fLsS --retry 3 "$ATTR_URL/assets/$remote_rel" -o "$out"
   fi
   size="$(wc -c < "$out")"
   if [[ "$size" -lt 1024 ]]; then
-    echo "Invalid GLB download: $rel ($size bytes)" >&2
+    echo "Invalid GLB download: $remote_rel -> $local_rel ($size bytes)" >&2
     exit 1
   fi
 done < "$TMP/catalog_paths.txt"
+
+# Download the exact Kenney colormap atlas for every scenery kit used by the maps.
+KENNEY_CDN="https://raw.githubusercontent.com/shorepine/kenney/main/3d"
+for pack in city-commercial city-industrial city-roads factory modular-space space nature; do
+  texture_dir="$LIB_DEST/$pack/Textures"
+  mkdir -p "$texture_dir"
+  curl -fLsS --retry 3 "$KENNEY_CDN/$pack/Textures/colormap.png" -o "$texture_dir/colormap.png"
+  texture_size="$(wc -c < "$texture_dir/colormap.png")"
+  if [[ "$texture_size" -lt 1024 ]]; then
+    echo "Invalid Kenney texture atlas for $pack ($texture_size bytes)" >&2
+    exit 1
+  fi
+done
+# Kenney blaster weapons share their own distinct atlas; other weapon meshes are untextured.
+mkdir -p "$LIB_DEST/weapons/Textures"
+curl -fLsS --retry 3 "$KENNEY_CDN/blaster/Textures/colormap.png" -o "$LIB_DEST/weapons/Textures/colormap.png"
+if [[ "$(wc -c < "$LIB_DEST/weapons/Textures/colormap.png")" -lt 1024 ]]; then
+  echo "Invalid Kenney blaster texture atlas" >&2
+  exit 1
+fi
 LIB_COUNT="$(find "$LIB_DEST" -type f -iname '*.glb' | wc -l | tr -d ' ')"
 echo "Selected Shooter Asset Library: $LIB_COUNT GLBs."
 
