@@ -180,8 +180,19 @@ jobs:
           if old not in source:
               raise SystemExit("Expected out-of-scope bomber offset expression was not found")
           path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          main_path = path.with_name("main.gd")
+          main_source = main_path.read_text(encoding="utf-8")
+          old_filter = """    var targets: Array = []
+    for unit in units:
+        if is_instance_valid(unit) and unit.team != selected_team and absf(unit.global_position.z) <= 4.6:
+            targets.append(unit)"""
+          new_filter = "    var targets: Array = _enemy_units_for_team(selected_team)"
+          if old_filter not in main_source:
+              raise SystemExit("Expected center-strip-only dimensional strike target filter was not found")
+          main_path.write_text(main_source.replace(old_filter, new_filter, 1), encoding="utf-8")
           PY
           grep -Fq '_flash(finish, Color(1.0, 0.36, 0.08), 5.0, 8.0, 0.2)' "$PROJECT_DIR/scripts/combat_showcase.gd"
+          grep -Fq 'var targets: Array = _enemy_units_for_team(selected_team)' "$PROJECT_DIR/scripts/main.gd"
           grep -q 'config/version="0.8.2"' "$PROJECT_DIR/project.godot"
           grep -Fq 'relative_transform * mesh_instance.get_aabb()' "$PROJECT_DIR/scripts/unit.gd"
           grep -Fq 'collision_mask = 3' "$PROJECT_DIR/scripts/unit.gd"
