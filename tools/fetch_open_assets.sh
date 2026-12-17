@@ -65,7 +65,7 @@ scenery = {
   ],
   "sci-fi": [
     "k-modular-space-gate.glb", "k-modular-space-room-large.glb", "k-modular-space-room-large-variation.glb",
-    "k-modular-space-corridor-wide.glb", "k-modular-space-stairs-wide.glb", "k-space-gate-complex.glb"
+    "k-modular-space-corridor-wide.glb", "k-modular-space-stairs-wide.glb"
   ],
   "nature": [
     "k-nature-rock-largea.glb", "k-nature-rock-largec.glb", "k-nature-rock-largee.glb",
@@ -89,17 +89,50 @@ for category, names in scenery.items():
             else:
                 raise SystemExit(f"Unknown Kenney building asset pack: {name}")
         elif category == "sci-fi":
-            pack = "space" if name == "k-space-gate-complex.glb" else "modular-space"
+            pack = "modular-space"
         else:
             pack = "nature"
         downloads.add((f"{category}/{name}", f"{pack}/{name}"))
 Path(sys.argv[2]).write_text(
-    "".join(f"{remote}\\t{local}\\n" for remote, local in sorted(downloads)),
+    "".join(f"{remote}|{local}\n" for remote, local in sorted(downloads)),
     encoding="utf-8"
 )
 print(f"Selective shooter library manifest: {len(downloads)} GLBs across original texture packs")
 PY
-while IFS=LIB_COUNT="$(find "$LIB_DEST" -type f -iname '*.glb' | wc -l | tr -d ' ')"
+while IFS='|' read -r remote_rel local_rel; do
+  [[ -n "$remote_rel" && -n "$local_rel" ]] || continue
+  mkdir -p "$LIB_DEST/$(dirname "$local_rel")"
+  out="$LIB_DEST/$local_rel"
+  if [[ ! -s "$out" ]]; then
+    curl -fLsS --retry 3 "$ATTR_URL/assets/$remote_rel" -o "$out"
+  fi
+  size="$(wc -c < "$out")"
+  if [[ "$size" -lt 1024 ]]; then
+    echo "Invalid GLB download: $remote_rel -> $local_rel ($size bytes)" >&2
+    exit 1
+  fi
+done < "$TMP/catalog_paths.txt"
+
+# Preserve the matching CC0 Kenney atlas beside each selected kit's GLBs.
+KENNEY_CDN="https://raw.githubusercontent.com/shorepine/kenney/main/3d"
+for pack in city-commercial city-industrial city-roads factory modular-space nature; do
+  texture_dir="$LIB_DEST/$pack/Textures"
+  mkdir -p "$texture_dir"
+  curl -fLsS --retry 3 "$KENNEY_CDN/$pack/Textures/colormap.png" -o "$texture_dir/colormap.png"
+  texture_size="$(wc -c < "$texture_dir/colormap.png")"
+  if [[ "$texture_size" -lt 1024 ]]; then
+    echo "Invalid Kenney texture atlas for $pack ($texture_size bytes)" >&2
+    exit 1
+  fi
+done
+# Only the three Kenney blaster models use an external weapon atlas; other weapon GLBs are untextured.
+mkdir -p "$LIB_DEST/weapons/Textures"
+curl -fLsS --retry 3 "$KENNEY_CDN/blaster/Textures/colormap.png" -o "$LIB_DEST/weapons/Textures/colormap.png"
+if [[ "$(wc -c < "$LIB_DEST/weapons/Textures/colormap.png")" -lt 1024 ]]; then
+  echo "Invalid Kenney blaster texture atlas" >&2
+  exit 1
+fi
+
 echo "Selected Shooter Asset Library: $LIB_COUNT GLBs."
 
 # Three distinct animated Quaternius mech bodies; Haodongshen is a bespoke chassis, not a mech kitbash.
