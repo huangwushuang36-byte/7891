@@ -241,6 +241,27 @@ jobs:
           grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
           grep -Fq 'package/unique_name="com.starfront.sandbox.v090"' "$PROJECT_DIR/export_presets.cfg"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
+          python3 - "$PROJECT_DIR/tests/runtime_smoke.gd" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          replacements = {
+              "var blue_before := game.units.size()": "var blue_before: int = game.units.size()",
+              "var red_before := game.units.size()": "var red_before: int = game.units.size()",
+              "var before_formation := game.units.size()": "var before_formation: int = game.units.size()",
+          }
+          for old, new in replacements.items():
+              if source.count(old) != 1:
+                  raise SystemExit(f"Expected one runtime smoke expression: {old}")
+              source = source.replace(old, new, 1)
+          path.write_text(source, encoding="utf-8")
+          verify = path.read_text(encoding="utf-8")
+          for name in ("blue_before", "red_before", "before_formation"):
+              if f"var {name}: int = game.units.size()" not in verify:
+                  raise SystemExit(f"Missing explicit integer type for {name}")
+          print("PASS - dynamic unit-count smoke variables are explicitly typed")
+          PY
 
       - name: Trim active roster to curated machine and vehicle assets
         shell: bash
