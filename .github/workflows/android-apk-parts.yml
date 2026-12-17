@@ -289,7 +289,7 @@ jobs:
               raise SystemExit("Map still references the unsupported Space Kit atlas")
           print("PASS - map props resolve original Kenney kit folders with valid GDScript indentation")
           PY
-                    grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
+          grep -q 'config/version="0.9.0"' "$PROJECT_DIR/project.godot"
           grep -Fq 'package/unique_name="com.starfront.sandbox.v090"' "$PROJECT_DIR/export_presets.cfg"
           python3 "$PROJECT_DIR/tests/source_smoke_test.py"
           python3 - "$PROJECT_DIR/tests/runtime_smoke.gd" <<'PY'
@@ -330,7 +330,7 @@ jobs:
             find "$PROJECT_DIR" -name '*.rej' -print
             exit 1
           fi
-python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" <<'PY'
+          python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" <<'PY'
           from pathlib import Path
           import sys
           unit_path, showcase_path, smoke_path = map(Path, sys.argv[1:4])
