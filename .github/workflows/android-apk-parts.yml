@@ -332,7 +332,7 @@ jobs:
           fi
           python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" "$PROJECT_DIR/scripts/projectile.gd" <<'PY'
           from pathlib import Path
-          import sys
+          import re, sys
           unit_path, showcase_path, smoke_path, projectile_path = map(Path, sys.argv[1:5])
           nl = chr(10)
           tab = chr(9)
@@ -413,17 +413,11 @@ jobs:
           if projectile.count(old_vars) != 1:
               raise SystemExit("Projectile flight clock declaration is ambiguous")
           projectile = projectile.replace(old_vars, new_vars, 1)
-          old_spin_block = nl.join([
-              "        var spin := create_tween().set_loops()",
-              '        spin.tween_property(ring, "rotation:z", TAU, 0.55 if source_kind == "SINGULARITY" else 0.9).as_relative()'
-          ])
-          new_spin_block = nl.join([
-              "        spin_ring = ring",
-              '        spin_speed = TAU / (0.55 if source_kind == "SINGULARITY" else 0.9)'
-          ])
-          if projectile.count(old_spin_block) != 1:
-              raise SystemExit("Projectile ring loop tween not found")
-          projectile = projectile.replace(old_spin_block, new_spin_block, 1)
+          spin_pattern = r'        var spin := create_tween\(\)\.set_loops\(\)\n        spin\.tween_property\(ring, "rotation:z", TAU, 0\.55 if source_kind == "SINGULARITY" else 0\.9\)(?:\.as_relative\(\))?'
+          new_spin_block = nl.join(["        spin_ring = ring", '        spin_speed = TAU / (0.55 if source_kind == "SINGULARITY" else 0.9)'])
+          projectile, spin_count = re.subn(spin_pattern, new_spin_block, projectile, count=1)
+          if spin_count != 1:
+              raise SystemExit("Projectile ring loop tween not found in supported source format")
           process_marker = nl.join(["func _process(delta: float) -> void:", "    lifetime -= delta"])
           process_insert = nl.join([
               "func _process(delta: float) -> void:",
@@ -435,16 +429,16 @@ jobs:
               raise SystemExit("Projectile process marker not found")
           projectile = projectile.replace(process_marker, process_insert, 1)
 
-          old_beacon = nl.join(["    var tw := create_tween().set_loops()", '    tw.tween_property(ring, "rotation:y", TAU, 7.0).as_relative()'])
+          beacon_pattern = r'    var tw := create_tween\(\)\.set_loops\(\)\n    tw\.tween_property\(ring, "rotation:y", TAU, 7\.0\)(?:\.as_relative\(\))?'
           new_beacon = '    _rotation_animations.append({"node": ring, "speed": TAU / 7.0})'
-          if showcase.count(old_beacon) != 1:
-              raise SystemExit("Map beacon infinite tween not found")
-          showcase = showcase.replace(old_beacon, new_beacon, 1)
-          old_halo = nl.join(["        var tw := create_tween().set_loops()", '        tw.tween_property(halo, "rotation:y", TAU, 8.0 + float(i) * 2.0).as_relative()'])
+          showcase, beacon_count = re.subn(beacon_pattern, new_beacon, showcase, count=1)
+          if beacon_count != 1:
+              raise SystemExit("Map beacon infinite tween not found in supported source format")
+          halo_pattern = r'        var tw := create_tween\(\)\.set_loops\(\)\n        tw\.tween_property\(halo, "rotation:y", TAU, 8\.0 \+ float\(i\) \* 2\.0\)(?:\.as_relative\(\))?'
           new_halo = '        _rotation_animations.append({"node": halo, "speed": TAU / (8.0 + float(i) * 2.0)})'
-          if showcase.count(old_halo) != 1:
-              raise SystemExit("Gravity reactor infinite tween not found")
-          showcase = showcase.replace(old_halo, new_halo, 1)
+          showcase, halo_count = re.subn(halo_pattern, new_halo, showcase, count=1)
+          if halo_count != 1:
+              raise SystemExit("Gravity reactor infinite tween not found in supported source format")
           if "var _rotation_animations: Array[Dictionary] = []" not in showcase:
               map_marker = "var _map_index := -1"
               if showcase.count(map_marker) != 1:
