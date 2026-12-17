@@ -330,10 +330,10 @@ jobs:
             find "$PROJECT_DIR" -name '*.rej' -print
             exit 1
           fi
-          python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" <<'PY'
+          python3 - "$PROJECT_DIR/scripts/unit.gd" "$PROJECT_DIR/scripts/combat_showcase.gd" "$PROJECT_DIR/tests/source_smoke_test.py" "$PROJECT_DIR/scripts/projectile.gd" <<'PY'
           from pathlib import Path
           import sys
-          unit_path, showcase_path, smoke_path = map(Path, sys.argv[1:4])
+          unit_path, showcase_path, smoke_path, projectile_path = map(Path, sys.argv[1:5])
           unit = unit_path.read_text(encoding="utf-8")
           old_transform = "        var relative_transform: Transform3D = model.global_transform.affine_inverse() * mesh_instance.global_transform"
           new_transform = "        var relative_transform: Transform3D = _relative_transform_from(model, mesh_instance)"
@@ -384,12 +384,31 @@ jobs:
           unit = unit[:before_fit] + bone_helper + unit[before_fit:]
           unit_path.write_text(unit, encoding="utf-8")
           showcase = showcase_path.read_text(encoding="utf-8")
+          projectile = projectile_path.read_text(encoding="utf-8")
+          tab = chr(9)
+          old_registration = tab * 2 + 'call_deferred("_register_node", node)'
+          if showcase.count(old_registration) != 1:
+              raise SystemExit("Expected single deferred projectile registration callback")
+          showcase = showcase.replace(old_registration, tab * 2 + "_register_node(node)", 1)
           tab = chr(9)
           nl = chr(10)
           copy_marker = tab + "var mesh_copy := visual.duplicate() as Node3D" + nl + tab + "if mesh_copy == null:" + nl + tab * 2 + "ragdoll.queue_free()" + nl + tab * 2 + "return" + nl
           copy_insert = copy_marker + tab + 'if unit.has_method("strip_unconstrained_physics_bones"):' + nl + tab * 2 + 'unit.call("strip_unconstrained_physics_bones", mesh_copy)' + nl
           if showcase.count(copy_marker) != 1:
               raise SystemExit("Ragdoll visual duplication block is ambiguous")
+          old_spin = 'spin.tween_property(ring, "rotation:z", TAU, 0.55 if source_kind == "SINGULARITY" else 0.9)'
+          if projectile.count(old_spin) != 1:
+              raise SystemExit("Expected one looping projectile reactor-ring tween")
+          new_check = old_check + '\n    "projectile event registration is synchronous": \'call_deferred("_register_node", node)\' not in showcase and \'_register_node(node)\' in showcase,\u005cn    "infinite cosmetic rotations use additive relative tween targets": \'spin.tween_property(ring, "rotation:z", TAU, 0.55 if source_kind == "SINGULARITY" else 0.9).as_relative()\' in projectile and \'tw.tween_property(ring, "rotation:y", TAU, 7.0).as_relative()\' in showcase and \'tw.tween_property(halo, "rotation:y", TAU, 8.0 + float(i) * 2.0).as_relative()\' in showcase,'
+          old_beacon = 'tw.tween_property(ring, "rotation:y", TAU, 7.0)'
+          if showcase.count(old_beacon) != 1:
+              raise SystemExit("Expected one looping map beacon tween")
+          showcase = showcase.replace(old_beacon, old_beacon + ".as_relative()", 1)
+          old_halo = 'tw.tween_property(halo, "rotation:y", TAU, 8.0 + float(i) * 2.0)'
+          if showcase.count(old_halo) != 1:
+              raise SystemExit("Expected one looping gravity-reactor halo tween")
+          showcase = showcase.replace(old_halo, old_halo + ".as_relative()", 1)
+          projectile_path.write_text(projectile, encoding="utf-8")
           showcase = showcase.replace(copy_marker, copy_insert, 1)
           tree_marker = tab + "ragdoll.add_child(mesh_copy)" + nl
           tree_insert = tree_marker + tab + 'if unit.has_method("strip_unconstrained_physics_bones"):' + nl + tab * 2 + 'unit.call("strip_unconstrained_physics_bones", mesh_copy)' + nl
