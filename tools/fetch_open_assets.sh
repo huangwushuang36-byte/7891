@@ -115,7 +115,7 @@ done < "$TMP/catalog_paths.txt"
 
 # Preserve the matching CC0 Kenney atlas beside each selected kit's GLBs.
 KENNEY_CDN="https://raw.githubusercontent.com/shorepine/kenney/main/3d"
-for pack in city-commercial city-industrial city-roads factory modular-space nature; do
+for pack in city-commercial city-industrial city-roads factory modular-space; do
   texture_dir="$LIB_DEST/$pack/Textures"
   mkdir -p "$texture_dir"
   curl -fLsS --retry 3 "$KENNEY_CDN/$pack/Textures/colormap.png" -o "$texture_dir/colormap.png"
